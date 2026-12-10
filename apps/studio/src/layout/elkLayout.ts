@@ -38,8 +38,11 @@ export type LayoutNode = {
   group?: Group;
   parentId?: string;
   isContainer?: boolean;
+  isPortalContainer?: boolean;
   isResidual?: boolean;
+  horizontal?: boolean;
   canDrill?: boolean;
+  portalTitle?: string;
 };
 
 export type LayoutEdge = {
@@ -50,6 +53,8 @@ export type LayoutEdge = {
   labelPosition?: Point;
   routes: Point[][];
   isSkip?: boolean;
+  isPortalBeam?: boolean;
+  horizontal?: boolean;
 };
 
 export function groupsForView(graph: GraphIR, view: GraphIR['views'][number]) {
@@ -81,7 +86,8 @@ export async function computeDeterministicLayout(
     viewId = graph.views[0]?.id,
     expandedGroups = new Set<string>(),
     drillNodeId,
-  }: { viewId?: string; expandedGroups?: ReadonlySet<string>; drillNodeId?: string } = {},
+    portalViewId,
+  }: { viewId?: string; expandedGroups?: ReadonlySet<string>; drillNodeId?: string; portalViewId?: string } = {},
 ) {
   const view = graph.views.find((item) => item.id === viewId);
   if (!view) throw new Error(`Unknown graph view ${viewId}`);
@@ -375,6 +381,7 @@ export async function computeDeterministicLayout(
     edges: elkEdges,
   });
 
+  const isHorizontalView = view.kind === 'system_graph';
   const laidOutNodes: LayoutNode[] = [];
   const rootById = new Map(rootNodes.map((n) => [n.id, n]));
   const childById = new Map(
@@ -391,6 +398,7 @@ export async function computeDeterministicLayout(
     const containerH = elkNode.height ?? meta.height;
     laidOutNodes.push({
       ...meta,
+      horizontal: isHorizontalView,
       position: pos,
       width: containerW,
       height: containerH,
@@ -444,25 +452,155 @@ export async function computeDeterministicLayout(
     for (const e of elkNode.edges ?? []) routed.set(e.id, { edge: e, offset });
   }
 
+  const finalEdges: LayoutEdge[] = edges.map((edge) => {
+    const entry = routed.get(edge.id);
+    const layout = entry?.edge;
+    const ox = entry?.offset.x ?? 0;
+    const oy = entry?.offset.y ?? 0;
+    const label = layout?.labels?.[0];
+    return {
+      ...edge,
+      horizontal: isHorizontalView,
+      routes:
+        layout?.sections?.map(({ startPoint, bendPoints = [], endPoint }) =>
+          [startPoint, ...bendPoints, endPoint].map((pt) => ({ x: pt.x + ox, y: pt.y + oy })),
+        ) ?? [],
+      labelPosition:
+        label?.x !== undefined && label.y !== undefined
+          ? { x: label.x + ox + (label.width ?? 0) / 2, y: label.y + oy + (label.height ?? 0) / 2 }
+          : undefined,
+    };
+  });
+
+  // For compact RL / multi-agent system_graph views (<= 5 top-level nodes), arrange them
+  // in a single horizontal row (Env -> Actor -> Critic) so downward portal projection cones
+  // have completely unobstructed sightlines (matching Concept 3).
+  if (view.kind === 'system_graph' && laidOutNodes.length > 0 && laidOutNodes.length <= 5) {
+    const rankOf = (n: LayoutNode) => {
+      const id = (n.calls[0]?.module_definition_id ?? n.id).toLowerCase();
+      if (id.includes('env')) return 0;
+      if (id.includes('actor') || id.includes('policy')) return 1;
+      if (id.includes('buffer') || id.includes('rollout')) return 2;
+      if (id.includes('critic') || id.includes('value')) return 3;
+      return 4;
+    };
+    const sorted = [...laidOutNodes].sort((a, b) => rankOf(a) - rankOf(b) || a.id.localeCompare(b.id));
+    let cursorX = 28;
+    for (const node of sorted) {
+      node.position = { x: cursorX, y: 28 };
+      cursorX += node.width + 140;
+    }
+  }
+
+  // In-canvas embedded frosted-glass sub-architecture portal for system_graph views (matching Concept 3!)
+  if (view.kind === 'system_graph' && portalViewId) {
+    const subView = graph.views.find((v) => v.id === portalViewId && v.kind === 'module_graph');
+    if (subView) {
+      const subVisible = new Set(subView.call_occurrence_ids);
+      const subCalls = graph.call_occurrences.filter((c) => subVisible.has(c.id)).sort(byId);
+      const subMapped = new Map<string, string | null>(subCalls.map((c) => [c.id, c.id]));
+      const subNodes: Omit<LayoutNode, 'position'>[] = [];
+      for (const c of subCalls) {
+        const defKind = defs.get(c.module_definition_id)?.kind ?? '';
+        const hasVisibleDirectChild =
+          defKind === 'Sequential' &&
+          subCalls.some((o) => o.id !== c.id && isDirectChildDef(o.module_definition_id, c.module_definition_id));
+        if (hasVisibleDirectChild) {
+          subMapped.set(c.id, null);
+          continue;
+        }
+        subNodes.push({
+          id: c.id,
+          calls: [c],
+          horizontal: true,
+          width: 214,
+          height: 78,
+        });
+      }
+      const subEdges: LayoutEdge[] = [];
+      const subElkEdges: ElkExtendedEdge[] = [];
+      const subSeen = new Set<string>();
+      for (const e of [...graph.edges].sort(byId)) {
+        const s = subMapped.get(e.source.node_id);
+        const t = subMapped.get(e.target.node_id);
+        if (!s || !t || s === t) continue;
+        const k = `${s}=>${t}`;
+        if (subSeen.has(k)) continue;
+        subSeen.add(k);
+        const tensor = subCalls.find((c) => c.id === e.source.node_id)?.outputs.find(({ port }) => port === e.source.port);
+        const label = tensor && `[${tensor.shape.join(' × ')}] ${tensor.dtype}`;
+        subEdges.push({ id: e.id, source: s, target: t, label, horizontal: true, routes: [] });
+        subElkEdges.push({ id: e.id, sources: [s], targets: [t] });
+      }
+      if (subNodes.length > 0) {
+        const subRes: ElkNode = await elk.layout({
+          id: 'portal_inner',
+          layoutOptions: {
+            'elk.algorithm': 'layered',
+            'elk.direction': 'RIGHT',
+            'elk.randomSeed': '1',
+            'elk.padding': '[top=54,left=32,bottom=30,right=32]',
+            'elk.spacing.nodeNode': '36',
+            'elk.layered.spacing.nodeNodeBetweenLayers': '136',
+          },
+          children: subNodes.map(({ id, width, height }) => ({ id, width, height })),
+          edges: subElkEdges,
+        });
+        const sysMinX = Math.min(...laidOutNodes.map((n) => n.position.x));
+        const sysMaxX = Math.max(...laidOutNodes.map((n) => n.position.x + n.width));
+        const sysMaxY = Math.max(...laidOutNodes.map((n) => n.position.y + n.height));
+        const portalW = Math.max(subRes.width ?? 680, sysMaxX - sysMinX);
+        const portalH = Math.max(subRes.height ?? 168, 168);
+        const portalX = Math.round((sysMinX + sysMaxX) / 2 - portalW / 2);
+        const portalY = Math.round(sysMaxY + 104);
+        const portalId = `__portal__:${subView.id}`;
+        const sourceSysNode = laidOutNodes.find(
+          (n) => !n.parentId && n.calls[0]?.module_definition_id.endsWith(`/${subView.id}`),
+        );
+        const prettyTitle =
+          subView.id === 'actor'
+            ? 'Actor Policy Net Internal Architecture (PyTorch Graph)'
+            : subView.id === 'critic'
+              ? 'Critic Value Net Internal Architecture (PyTorch Graph)'
+              : `${subView.id} Internal Architecture (PyTorch Graph)`;
+        laidOutNodes.push({
+          id: portalId,
+          position: { x: portalX, y: portalY },
+          width: portalW,
+          height: portalH,
+          calls: subCalls,
+          isContainer: true,
+          isPortalContainer: true,
+          portalTitle: prettyTitle,
+        });
+        const innerOffsetX = Math.max(0, Math.round((portalW - (subRes.width ?? portalW)) / 2));
+        for (const childElk of subRes.children ?? []) {
+          const meta = subNodes.find((n) => n.id === childElk.id);
+          if (!meta) continue;
+          laidOutNodes.push({
+            ...meta,
+            parentId: portalId,
+            position: { x: (childElk.x ?? 0) + innerOffsetX, y: childElk.y ?? 0 },
+            width: childElk.width ?? meta.width,
+            height: childElk.height ?? meta.height,
+          });
+        }
+        if (sourceSysNode) {
+          finalEdges.push({
+            id: `__portal_beam__:${sourceSysNode.id}`,
+            source: sourceSysNode.id,
+            target: portalId,
+            isPortalBeam: true,
+            routes: [],
+          });
+        }
+        finalEdges.push(...subEdges);
+      }
+    }
+  }
+
   return {
     nodes: laidOutNodes,
-    edges: edges.map((edge) => {
-      const entry = routed.get(edge.id);
-      const layout = entry?.edge;
-      const ox = entry?.offset.x ?? 0;
-      const oy = entry?.offset.y ?? 0;
-      const label = layout?.labels?.[0];
-      return {
-        ...edge,
-        routes:
-          layout?.sections?.map(({ startPoint, bendPoints = [], endPoint }) =>
-            [startPoint, ...bendPoints, endPoint].map((pt) => ({ x: pt.x + ox, y: pt.y + oy })),
-          ) ?? [],
-        labelPosition:
-          label?.x !== undefined && label.y !== undefined
-            ? { x: label.x + ox + (label.width ?? 0) / 2, y: label.y + oy + (label.height ?? 0) / 2 }
-            : undefined,
-      };
-    }),
+    edges: finalEdges,
   };
 }

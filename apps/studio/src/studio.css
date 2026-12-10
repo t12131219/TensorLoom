@@ -1388,3 +1388,25 @@ dd { margin: 0; }
   flex: 0 0 auto;
   min-height: 0;
 }
+
+/* Figure-3 Single-Canvas Embedded Frosted-Glass Portal Container */
+.graph-portal-container {
+  width: 100%;
+  height: 100%;
+  border: 1px solid color-mix(in srgb, #8b7cf6, var(--border-strong) 55%);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-surface), transparent 16%);
+  box-shadow: 0 12px 36px #06080f70, inset 0 1px 0 #ffffff12;
+  backdrop-filter: blur(8px);
+}
+.portal-container-header {
+  padding: 12px 18px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.portal-projection-cone {
+  pointer-events: none;
+  filter: blur(0.4px);
+}

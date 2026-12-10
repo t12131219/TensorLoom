@@ -25,7 +25,6 @@ function Studio() {
   const [showCompose, setShowCompose] = useState(false);
   const [portalViewId, setPortalViewId] = useState<string>('');
   const [portalOpen, setPortalOpen] = useState(true);
-  const [portalLayout, setPortalLayout] = useState<Layout>();
   const [telemetry, setTelemetry] = useState<{
     git: { branch: string | null; dirty: boolean };
     gpu: { available: boolean; deviceName: string | null; vramUsedGb: number | null; vramTotalGb: number | null; torchVersion: string | null };
@@ -39,6 +38,7 @@ function Studio() {
     [graph, view],
   );
   const activePortalView = subModuleViews.find((v) => v.id === portalViewId) ?? subModuleViews[0];
+  const effectivePortalViewId = portalOpen ? activePortalView?.id : undefined;
   const shapeResult = useMemo(() => {
     if (!graph || !viewId) return undefined;
     try {
@@ -47,7 +47,10 @@ function Studio() {
       return undefined;
     }
   }, [graph, stagedOps, viewId]);
-  const input = useMemo(() => ({ graph, viewId, expandedGroups, drillNodeId }), [graph, viewId, expandedGroups, drillNodeId]);
+  const input = useMemo(
+    () => ({ graph, viewId, expandedGroups, drillNodeId, portalViewId: effectivePortalViewId }),
+    [graph, viewId, expandedGroups, drillNodeId, effectivePortalViewId],
+  );
   const [result, setResult] = useState<{ input: typeof input; layout?: Layout; error?: string }>();
   const layout = result?.input === input ? result.layout : undefined;
   const layoutError = result?.input === input ? result.error : undefined;
@@ -101,23 +104,17 @@ function Studio() {
     };
   }, [input]);
 
-  useEffect(() => {
-    if (!graph || !activePortalView) {
-      setPortalLayout(undefined);
-      return;
+  const handleSelectNode = (id?: string) => {
+    state.selectNode(id);
+    if (id && subModuleViews.length > 0) {
+      const lower = id.toLowerCase();
+      const matched = subModuleViews.find((sv) => lower.includes(sv.id.toLowerCase()));
+      if (matched) {
+        setPortalViewId(matched.id);
+        setPortalOpen(true);
+      }
     }
-    let alive = true;
-    computeDeterministicLayout(graph, { viewId: activePortalView.id })
-      .then((computed) => {
-        if (alive) setPortalLayout(computed);
-      })
-      .catch(() => {
-        if (alive) setPortalLayout(undefined);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [activePortalView, graph]);
+  };
 
   useEffect(() => {
     const sid = snapshot?.sessionId;
@@ -439,6 +436,32 @@ function Studio() {
                 {snapshot?.manifestPath.split('/').slice(-2).join('/')}
               </span>
             )}
+            {subModuleViews.length > 0 && activePortalView && (
+              <div className="vw-header-actions" style={{ marginLeft: 'auto' }}>
+                <div className="vw-segmented">
+                  {subModuleViews.map((sv) => (
+                    <button
+                      key={sv.id}
+                      type="button"
+                      className={portalOpen && activePortalView.id === sv.id ? 'active' : ''}
+                      onClick={() => {
+                        setPortalViewId(sv.id);
+                        setPortalOpen(true);
+                      }}
+                    >
+                      {sv.id}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="vw-tiny-btn"
+                  onClick={() => setPortalOpen((open) => !open)}
+                >
+                  {portalOpen ? 'Hide Portal' : 'Inspect Net'}
+                </button>
+              </div>
+            )}
             {layout && (
               <span className="graph-count">
                 {layout.nodes.length} nodes · {layout.edges.length} edges
@@ -468,7 +491,6 @@ function Studio() {
             </div>
           )}
 
-          <div className={`canvas-stack${activePortalView && portalOpen ? ' dual-layer' : ''}`}>
           <div className="canvas" aria-busy={state.loading || Boolean(graph && !layout && !layoutError)}>
             {graph && view && layout?.nodes.length ? (
               <GraphCanvas
@@ -483,7 +505,7 @@ function Studio() {
                 stagedOps={stagedOps}
                 selectedId={selected?.id}
                 overlay={state.overlay}
-                select={state.selectNode}
+                select={handleSelectNode}
                 toggle={state.toggleGroup}
                 onDropPreset={handleStagePreset}
                 onConnectEdge={handleConnectEdge}
@@ -513,56 +535,6 @@ function Studio() {
                 {state.toast}
               </div>
             )}
-          </div>
-          {graph && activePortalView && portalLayout && (
-            <div className={`rl-portal-pane${portalOpen ? '' : ' collapsed'}`} aria-label="Internal module architecture portal">
-              <div className="rl-portal-header">
-                <strong>{activePortalView.id} Internal Architecture (PyTorch Graph)</strong>
-                <div className="vw-header-actions">
-                  {portalOpen && (
-                    <div className="vw-segmented">
-                      {subModuleViews.map((sv) => (
-                        <button
-                          key={sv.id}
-                          type="button"
-                          className={activePortalView.id === sv.id ? 'active' : ''}
-                          onClick={() => setPortalViewId(sv.id)}
-                        >
-                          {sv.id}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className="vw-tiny-btn"
-                    onClick={() => setPortalOpen((open) => !open)}
-                  >
-                    {portalOpen ? '▾ Hide Sub-View' : '▴ Show Internal Net'}
-                  </button>
-                </div>
-              </div>
-              {portalOpen && (
-                <div className="rl-portal-canvas">
-                  <GraphCanvas
-                    graph={graph}
-                    view={activePortalView}
-                    layout={portalLayout}
-                    theme={theme}
-                    mode={mode}
-                    stagedOps={stagedOps}
-                    selectedId={state.selectedId}
-                    overlay={state.overlay}
-                    select={state.selectNode}
-                    toggle={state.toggleGroup}
-                    onDropPreset={handleStagePreset}
-                    onConnectEdge={handleConnectEdge}
-                    onAutoFixEdge={handleAutoFixEdge}
-                  />
-                </div>
-              )}
-            </div>
-          )}
           </div>
         </section>
 

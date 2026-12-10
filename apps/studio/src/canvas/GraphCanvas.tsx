@@ -34,6 +34,9 @@ type CanvasNode = Node<
     kind: string;
     paramLine?: string;
     family: Family;
+    horizontal?: boolean;
+    isPortalContainer?: boolean;
+    portalTitle?: string;
     shape?: string;
     badge?: string;
     diffKind?: DiffKind;
@@ -83,13 +86,16 @@ function GraphNode({ data, type, selected }: NodeProps<CanvasNode>) {
   const diffClass = data.diffKind ? ` diff-${data.diffKind}` : '';
   const stagedClass = data.staged ? ' is-staged' : '';
   const shapeClass = data.shapeStatus === 'mismatch' ? ' shape-mismatch' : '';
+  const inPos = data.horizontal ? Position.Left : Position.Top;
+  const outPos = data.horizontal ? Position.Right : Position.Bottom;
   return (
     <div
       className={`graph-node ${type} fam-${data.family}${diffClass}${stagedClass}${shapeClass}${selected ? ' selected' : ''}`}
       style={{ '--heat': data.heat ?? 0 } as CSSProperties}
       title={data.shapeMessage}
     >
-      <Handle type="target" position={Position.Top} isConnectable={true} />
+      <Handle type="target" position={inPos} isConnectable={true} />
+      {type === 'system' && <Handle id="portal-out" type="source" position={Position.Bottom} isConnectable={false} />}
       <div className="node-top">
         <span className="node-icon" aria-hidden="true">
           {type === 'opaque' ? '!' : type === 'group' ? '▤' : type === 'system' ? '◇' : '▦'}
@@ -128,7 +134,7 @@ function GraphNode({ data, type, selected }: NodeProps<CanvasNode>) {
         {data.shape ?? '—'}
         {data.metric && <span>{data.metric}</span>}
       </div>
-      <Handle type="source" position={Position.Bottom} isConnectable={true} />
+      <Handle type="source" position={outPos} isConnectable={true} />
     </div>
   );
 }
@@ -140,9 +146,38 @@ function buildSkipPath(sx: number, sy: number, tx: number, ty: number) {
   return `M ${sx} ${sy} L ${sx} ${dropY - r} Q ${sx} ${dropY} ${sx + r} ${dropY} L ${laneX - r} ${dropY} Q ${laneX} ${dropY} ${laneX} ${dropY + r} L ${laneX} ${ty - r} Q ${laneX} ${ty} ${laneX - r} ${ty} L ${tx} ${ty}`;
 }
 
+function buildHorizontalArcPath(sx: number, sy: number, tx: number, ty: number, liftY: number): [string, number, number] {
+  const r = 12;
+  const topY = Math.min(sy, ty) - liftY;
+  const dir = tx >= sx ? 1 : -1;
+  const outX = sx + 22;
+  const inX = tx - 22;
+  const path =
+    dir > 0
+      ? `M ${sx} ${sy} L ${outX - r} ${sy} Q ${outX} ${sy} ${outX} ${sy - r} L ${outX} ${topY + r} Q ${outX} ${topY} ${outX + r} ${topY} L ${inX - r} ${topY} Q ${inX} ${topY} ${inX} ${topY + r} L ${inX} ${ty - r} Q ${inX} ${ty} ${inX + r} ${ty} L ${tx} ${ty}`
+      : `M ${sx} ${sy} L ${outX - r} ${sy} Q ${outX} ${sy} ${outX} ${sy - r} L ${outX} ${topY + r} Q ${outX} ${topY} ${outX - r} ${topY} L ${inX + r} ${topY} Q ${inX} ${topY} ${inX} ${topY + r} L ${inX} ${ty - r} Q ${inX} ${ty} ${inX + r} ${ty} L ${tx} ${ty}`;
+  return [path, (sx + tx) / 2, topY];
+}
+
 function RoutedEdge(props: EdgeProps<CanvasEdge>) {
   const layout = props.data;
-  const [smoothPath, labelX, labelY] = getSmoothStepPath({
+  if (layout?.isPortalBeam) {
+    // Draw the signature Concept-3 translucent violet projection cone from selected system node to embedded portal!
+    const sx = props.sourceX;
+    const sy = props.sourceY;
+    const tx = props.targetX;
+    const ty = props.targetY;
+    const conePath = `M ${sx - 64} ${sy} L ${sx + 64} ${sy} L ${tx + 280} ${ty} L ${tx - 280} ${ty} Z`;
+    return (
+      <path
+        d={conePath}
+        fill="url(#tensorloom-portal-cone)"
+        stroke="none"
+        className="portal-projection-cone"
+      />
+    );
+  }
+  const [smoothPath, smoothLabelX, smoothLabelY] = getSmoothStepPath({
     sourceX: props.sourceX,
     sourceY: props.sourceY,
     sourcePosition: props.sourcePosition,
@@ -151,9 +186,22 @@ function RoutedEdge(props: EdgeProps<CanvasEdge>) {
     targetPosition: props.targetPosition,
     borderRadius: 12,
   });
-  const path = layout?.isSkip
-    ? buildSkipPath(props.sourceX, props.sourceY, props.targetX, props.targetY)
-    : smoothPath;
+  let path = smoothPath;
+  let labelX = smoothLabelX;
+  let labelY = smoothLabelY;
+  if (layout?.isSkip) {
+    path = buildSkipPath(props.sourceX, props.sourceY, props.targetX, props.targetY);
+  } else if (layout?.horizontal && Math.abs(props.sourceY - props.targetY) < 24) {
+    const dx = props.targetX - props.sourceX;
+    if (dx < -40) {
+      // Feedback loop (right -> left): arc cleanly above the system row
+      const lift = Math.abs(dx) > 450 ? 96 : 62;
+      [path, labelX, labelY] = buildHorizontalArcPath(props.sourceX, props.sourceY, props.targetX, props.targetY, lift);
+    } else if (dx > 280) {
+      // Long forward jump (e.g. Env -> Critic skipping over Actor): arc cleanly above the system row
+      [path, labelX, labelY] = buildHorizontalArcPath(props.sourceX, props.sourceY, props.targetX, props.targetY, 128);
+    }
+  }
   const diffKind = layout?.diffKind;
   return (
     <>
@@ -192,6 +240,16 @@ function RoutedEdge(props: EdgeProps<CanvasEdge>) {
 }
 
 function ContainerNode({ data, selected }: NodeProps<CanvasNode>) {
+  if (data.isPortalContainer) {
+    return (
+      <div className={`graph-portal-container${selected ? ' selected' : ''}`}>
+        <Handle id="portal-in" type="target" position={Position.Top} isConnectable={false} />
+        <div className="portal-container-header">
+          <span>{data.portalTitle ?? data.name}</span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={`graph-container${selected ? ' selected' : ''}`}>
       <div className="container-header">
@@ -360,6 +418,9 @@ export function GraphCanvas({
           kind: node.group ? 'Repeated block' : definition?.kind ?? 'Unknown module',
           paramLine,
           family: node.group ? 'default' : moduleFamily(definition?.kind ?? ''),
+          horizontal: node.horizontal,
+          isPortalContainer: node.isPortalContainer,
+          portalTitle: node.portalTitle,
           shape: tensor && `${tensorShape(tensor)} ${tensor.dtype}`,
           diffKind,
           shapeStatus: shapeInfo?.status,
@@ -402,7 +463,8 @@ export function GraphCanvas({
           id: edge.id,
           source: edge.source,
           target: edge.target,
-          targetHandle: edge.isSkip ? 'skip' : undefined,
+          sourceHandle: edge.isPortalBeam ? 'portal-out' : undefined,
+          targetHandle: edge.isPortalBeam ? 'portal-in' : edge.isSkip ? 'skip' : undefined,
           type: 'routed',
           data: {
             ...edge,
@@ -410,7 +472,7 @@ export function GraphCanvas({
             shapeMismatch: edgeShape?.status === 'mismatch' ? (edgeShape.message ?? 'Incompatible tensor shapes') : undefined,
             onAutoFix: edgeShape?.status === 'mismatch' ? () => onAutoFixEdge?.(edge.id, edgeShape.message ?? 'Shape mismatch') : undefined,
           },
-          markerEnd: { type: MarkerType.ArrowClosed, color: arrowColor, width: 16, height: 16 },
+          markerEnd: edge.isPortalBeam ? undefined : { type: MarkerType.ArrowClosed, color: arrowColor, width: 16, height: 16 },
         };
       }),
     [diffEdgeMap, layout, shapeResult, theme],
@@ -475,6 +537,14 @@ export function GraphCanvas({
         colorMode={theme}
         aria-label="Model graph"
       >
+        <svg style={{ position: 'absolute', width: 0, height: 0 }} aria-hidden="true">
+          <defs>
+            <linearGradient id="tensorloom-portal-cone" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#8b7cf6" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="#8b7cf6" stopOpacity="0.03" />
+            </linearGradient>
+          </defs>
+        </svg>
         <Background
           variant={BackgroundVariant.Dots}
           gap={20}

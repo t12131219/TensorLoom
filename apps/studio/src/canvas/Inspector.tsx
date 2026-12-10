@@ -466,7 +466,7 @@ export function Inspector({
             </h3>
             <dl className="metric-list">
               {(Object.entries(metrics) as [Metric, string][]).map(([key, label]) => {
-                const value = nodeMetric(node, definitions, key, profile);
+                const value = nodeMetric(node, definitions, key, profile, graph);
                 const covKey = metricCoverageKey[key];
                 const badge = covKey ? graph.metrics_coverage[covKey] : profile ? profile.device : 'run profiler';
                 return (

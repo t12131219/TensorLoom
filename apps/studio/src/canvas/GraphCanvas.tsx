@@ -86,11 +86,19 @@ function GraphNode({ data, type, selected }: NodeProps<CanvasNode>) {
   const diffClass = data.diffKind ? ` diff-${data.diffKind}` : '';
   const stagedClass = data.staged ? ' is-staged' : '';
   const shapeClass = data.shapeStatus === 'mismatch' ? ' shape-mismatch' : '';
+  const heatLevel =
+    data.heat === undefined
+      ? ''
+      : data.heat >= 0.72
+        ? ' heat-high'
+        : data.heat >= 0.38
+          ? ' heat-mid'
+          : ' heat-low';
   const inPos = data.horizontal ? Position.Left : Position.Top;
   const outPos = data.horizontal ? Position.Right : Position.Bottom;
   return (
     <div
-      className={`graph-node ${type} fam-${data.family}${diffClass}${stagedClass}${shapeClass}${selected ? ' selected' : ''}`}
+      className={`graph-node ${type} fam-${data.family}${diffClass}${stagedClass}${shapeClass}${heatLevel}${selected ? ' selected' : ''}`}
       style={{ '--heat': data.heat ?? 0 } as CSSProperties}
       title={data.shapeMessage}
     >
@@ -365,9 +373,22 @@ export function GraphCanvas({
     return set;
   }, [stagedOps]);
 
+  const heatStats = useMemo(() => {
+    if (!overlay) return { values: [] as (number | undefined)[], min: 0, max: 0 };
+    const values = layout.nodes.map((node) =>
+      node.isContainer || node.isResidual ? undefined : nodeMetric(node, definitions, overlay, profile, graph),
+    );
+    const defined = values.filter((v): v is number => v !== undefined);
+    const positive = defined.filter((v) => v > 0);
+    const min = defined.some((v) => v === 0) ? 0 : positive.length ? Math.min(...positive) : 0;
+    const max = positive.length ? Math.max(...positive) : 0;
+    return { values, min, max };
+  }, [definitions, graph, layout.nodes, overlay, profile]);
+
   const nodes = useMemo<CanvasNode[]>(() => {
-    const values = layout.nodes.map((node) => (overlay ? nodeMetric(node, definitions, overlay, profile) : undefined));
-    const max = values.reduce<number>((highest, value) => Math.max(highest, value ?? 0), 0);
+    const { values, min, max } = heatStats;
+    const logMin = Math.log1p(min);
+    const logMax = Math.log1p(max);
     const groupMembers = new Map(
       graph.folding_groups.flatMap((group) => group.node_ids.map((id) => [id, group] as const)),
     );
@@ -426,7 +447,14 @@ export function GraphCanvas({
           shapeStatus: shapeInfo?.status,
           shapeMessage: shapeInfo?.message,
           staged,
-          heat: value === undefined || !max ? undefined : Math.log1p(value) / Math.log1p(max),
+          heat:
+            value === undefined || !max
+              ? undefined
+              : value <= 0
+                ? 0.08
+                : logMax > logMin
+                  ? Math.max(0.12, Math.min(1, (Math.log1p(value) - logMin) / (logMax - logMin)))
+                  : 1,
           metric: overlay && value !== undefined ? formatMetricValue(overlay, value) : undefined,
           badge: node.group
             ? node.group.label
@@ -442,7 +470,7 @@ export function GraphCanvas({
         },
       };
     });
-  }, [definitions, diffNodeMap, graph, layout, overlay, profile, selectedId, shapeResult, stagedNodeIds, toggle, view.kind]);
+  }, [definitions, diffNodeMap, graph, heatStats, layout, overlay, selectedId, shapeResult, stagedNodeIds, toggle, view.kind]);
 
   const edges = useMemo<CanvasEdge[]>(
     () =>
@@ -551,10 +579,17 @@ export function GraphCanvas({
       </ReactFlow>
       {overlay && (
         <div className="heat-legend" aria-label={`${metrics[overlay]} heatmap, low to high`}>
-          <span>{metrics[overlay]}</span>
-          <span>Low</span>
-          <i />
-          <span>High</span>
+          <div className="heat-legend-top">
+            <span className="heat-legend-title">{metrics[overlay]} Heatmap:</span>
+            <span>Low</span>
+            <span className="heat-legend-dash" />
+            <span>High</span>
+          </div>
+          <div className="heat-legend-bar" />
+          <div className="heat-legend-scale mono">
+            <span>{heatStats.max > 0 ? formatMetricValue(overlay, heatStats.min) : '0'}</span>
+            <span>{heatStats.max > 0 ? formatMetricValue(overlay, heatStats.max) : '—'}</span>
+          </div>
         </div>
       )}
     </div>

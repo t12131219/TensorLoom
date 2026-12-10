@@ -33,13 +33,26 @@ export function nodeMetric(
   definitions: Map<string, Definition>,
   metric: Metric,
   profile?: ProfileResult,
+  graph?: GraphIR,
 ) {
   const seen = new Set<string>();
   let total: number | undefined;
   for (const call of node.calls) {
     if (metric === 'parameter_count' && seen.has(call.module_definition_id)) continue;
     seen.add(call.module_definition_id);
-    const value = metricValue(call, definitions.get(call.module_definition_id), metric, profile);
+    let value = metricValue(call, definitions.get(call.module_definition_id), metric, profile);
+    if (value === undefined && graph && metric !== 'parameter_count') {
+      const prefixDot = `${call.module_definition_id}.`;
+      const prefixSlash = `${call.module_definition_id}/`;
+      let childSum: number | undefined;
+      for (const other of graph.call_occurrences) {
+        if (other.id === call.id) continue;
+        if (!other.module_definition_id.startsWith(prefixDot) && !other.module_definition_id.startsWith(prefixSlash)) continue;
+        const cv = metricValue(other, definitions.get(other.module_definition_id), metric, profile);
+        if (cv !== undefined) childSum = (childSum ?? 0) + cv;
+      }
+      value = childSum;
+    }
     if (value !== undefined) total = (total ?? 0) + value;
   }
   return total;

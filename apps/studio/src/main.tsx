@@ -439,8 +439,20 @@ function Studio() {
                 {snapshot?.manifestPath.split('/').slice(-2).join('/')}
               </span>
             )}
+            <button
+              type="button"
+              className={`masthead-heat-toggle${state.overlay ? ' active' : ''}`}
+              style={{ marginLeft: 'auto', height: 26, fontSize: 11 }}
+              onClick={() => state.setOverlay(state.overlay ? '' : 'forward_flops')}
+              title="Toggle FLOPs thermal heatmap overlay on the architecture graph"
+            >
+              <span className="heat-switch-track">
+                <i />
+              </span>
+              <span>Heatmap: {state.overlay ? metrics[state.overlay] : 'FLOPs'}</span>
+            </button>
             {subModuleViews.length > 0 && activePortalView && (
-              <div className="vw-header-actions" style={{ marginLeft: 'auto' }}>
+              <div className="vw-header-actions">
                 <div className="vw-segmented">
                   {subModuleViews.map((sv) => (
                     <button

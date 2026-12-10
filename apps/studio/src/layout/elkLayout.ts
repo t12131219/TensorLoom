@@ -8,8 +8,9 @@ const rootOptions = {
   'elk.randomSeed': '1',
   'elk.edgeRouting': 'ORTHOGONAL',
   'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-  'elk.spacing.nodeNode': '48',
-  'elk.layered.spacing.nodeNodeBetweenLayers': '64',
+  'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED',
+  'elk.spacing.nodeNode': '56',
+  'elk.layered.spacing.nodeNodeBetweenLayers': '68',
 };
 
 const containerOptions = {
@@ -17,9 +18,10 @@ const containerOptions = {
   'elk.direction': 'DOWN',
   'elk.randomSeed': '1',
   'elk.edgeRouting': 'ORTHOGONAL',
-  'elk.padding': '[top=52,left=32,bottom=28,right=76]',
-  'elk.spacing.nodeNode': '36',
-  'elk.layered.spacing.nodeNodeBetweenLayers': '44',
+  'elk.layered.nodePlacement.bk.fixedAlignment': 'BALANCED',
+  'elk.padding': '[top=52,left=36,bottom=28,right=76]',
+  'elk.spacing.nodeNode': '40',
+  'elk.layered.spacing.nodeNodeBetweenLayers': '46',
 };
 
 type Call = GraphIR['call_occurrences'][number];
@@ -231,8 +233,22 @@ export async function computeDeterministicLayout(
     if (mapped.get(call.id) === call.id && !rootNodes.some((n) => n.id === call.id)) {
       const inContainer = [...childNodesByContainer.values()].some((arr) => arr.some((n) => n.id === call.id));
       if (!inContainer) {
-        const kind = defs.get(call.module_definition_id)?.kind ?? '';
-        const isResidual = kind === 'ResidualAdd';
+        // Hide redundant wrapper containers (e.g., nn.Sequential `policy` / `value`) when their direct children
+        // (`policy.0`, `policy.1`, `policy.2`) are already visible at this level!
+        const defKind = defs.get(call.module_definition_id)?.kind ?? '';
+        const hasVisibleDirectChild =
+          defKind === 'Sequential' &&
+          calls.some(
+            (other) =>
+              other.id !== call.id &&
+              mapped.get(other.id) === other.id &&
+              isDirectChildDef(other.module_definition_id, call.module_definition_id),
+          );
+        if (hasVisibleDirectChild) {
+          mapped.set(call.id, null);
+          continue;
+        }
+        const isResidual = defKind === 'ResidualAdd';
         rootNodes.push({
           id: call.id,
           calls: [call],
@@ -259,6 +275,41 @@ export async function computeDeterministicLayout(
     for (const child of arr) parentByNode.set(child.id, cid);
   }
 
+  // First pass: collect unique (source -> target) pairs to detect real multi-hop skip connections
+  const rawAdjacency = new Map<string, Set<string>>();
+  for (const edge of [...graph.edges].sort(byId)) {
+    const s = mapped.get(edge.source.node_id);
+    const t = mapped.get(edge.target.node_id);
+    if (!s || !t || s === t) continue;
+    if (!visibleNodeIds.has(s) || !visibleNodeIds.has(t)) continue;
+    if (containerIds.has(s) || containerIds.has(t)) continue;
+    if (!rawAdjacency.has(s)) rawAdjacency.set(s, new Set());
+    rawAdjacency.get(s)!.add(t);
+  }
+
+  // An edge (s -> t) is a true residual skip connection ONLY if `s` ALSO has an alternate path reaching `t`
+  // through at least one intermediate node (e.g., tok_embeddings -> attn_norm -> self_attn -> residual_add_1).
+  // Parallel sibling additions like `tok_emb + pos_emb` are NOT skip arcs!
+  function hasIndirectPath(start: string, goal: string): boolean {
+    const directNeighbors = rawAdjacency.get(start);
+    if (!directNeighbors) return false;
+    const queue = [...directNeighbors].filter((n) => n !== goal);
+    const visited = new Set<string>(queue);
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      const nexts = rawAdjacency.get(cur);
+      if (!nexts) continue;
+      if (nexts.has(goal)) return true;
+      for (const nxt of nexts) {
+        if (!visited.has(nxt)) {
+          visited.add(nxt);
+          queue.push(nxt);
+        }
+      }
+    }
+    return false;
+  }
+
   for (const edge of [...graph.edges].sort(byId)) {
     const source = mapped.get(edge.source.node_id);
     const target = mapped.get(edge.target.node_id);
@@ -272,7 +323,7 @@ export async function computeDeterministicLayout(
       srcCall?.outputs.find(({ port }) => port === edge.source.port) ??
       tgtCall?.inputs.find(({ port }) => port === edge.target.port);
     const targetDef = byCallId.get(target) ? defs.get(byCallId.get(target)!.module_definition_id) : undefined;
-    const isSkip = targetDef?.kind === 'ResidualAdd' && edge.target.port === 'args/0';
+    const isSkip = targetDef?.kind === 'ResidualAdd' && hasIndirectPath(source, target);
 
     // Keep container internals crisp: omit redundant edge labels when both ends live inside the same container
     // and the tensor shape is already displayed on every node card.
@@ -336,21 +387,53 @@ export async function computeDeterministicLayout(
     if (!meta) continue;
     const pos = { x: elkNode.x ?? 0, y: elkNode.y ?? 0 };
     absOffsets.set(elkNode.id, pos);
+    const containerW = elkNode.width ?? meta.width;
+    const containerH = elkNode.height ?? meta.height;
     laidOutNodes.push({
       ...meta,
       position: pos,
-      width: elkNode.width ?? meta.width,
-      height: elkNode.height ?? meta.height,
+      width: containerW,
+      height: containerH,
     });
-    for (const childElk of elkNode.children ?? []) {
-      const childMeta = childById.get(childElk.id);
-      if (!childMeta) continue;
-      laidOutNodes.push({
-        ...childMeta,
-        position: { x: childElk.x ?? 0, y: childElk.y ?? 0 },
-        width: childElk.width ?? childMeta.width,
-        height: childElk.height ?? childMeta.height,
-      });
+    if (elkNode.children?.length) {
+      // Snap single-column spine children inside a compound container to an exact vertical plumb line
+      // so vertical arrows are laser-straight with zero horizontal jog!
+      const kids = elkNode.children
+        .map((c) => ({ elk: c, meta: childById.get(c.id) }))
+        .filter((item): item is { elk: ElkNode; meta: Omit<LayoutNode, 'position'> } => Boolean(item.meta));
+      const spineCenterX = 36 + 118; // left padding (36) + half standard node width (236/2)
+      const isSingleColumn = kids.every((k, i) =>
+        kids.every((other, j) => i === j || Math.abs((k.elk.y ?? 0) - (other.elk.y ?? 0)) > 20),
+      );
+      for (const { elk: childElk, meta: childMeta } of kids) {
+        const w = childElk.width ?? childMeta.width;
+        const h = childElk.height ?? childMeta.height;
+        const x = isSingleColumn ? Math.round(spineCenterX - w / 2) : (childElk.x ?? 0);
+        laidOutNodes.push({
+          ...childMeta,
+          position: { x, y: childElk.y ?? 0 },
+          width: w,
+          height: h,
+        });
+      }
+    }
+  }
+
+  // If the top-level view is a vertical single-column spine containing a compound container,
+  // align top-level non-container spine nodes to the exact world X of the container's inner plumb line!
+  if (view.kind !== 'system_graph' && containerIds.size === 1) {
+    const containerNode = laidOutNodes.find((n) => n.isContainer);
+    const topLevelNodes = laidOutNodes.filter((n) => !n.parentId);
+    const topIsSingleColumn = topLevelNodes.every((a, i) =>
+      topLevelNodes.every((b, j) => i === j || Math.abs(a.position.y - b.position.y) > 20),
+    );
+    if (containerNode && topIsSingleColumn) {
+      const worldSpineX = containerNode.position.x + 36 + 118;
+      for (const node of topLevelNodes) {
+        if (!node.isContainer) {
+          node.position = { x: Math.round(worldSpineX - node.width / 2), y: node.position.y };
+        }
+      }
     }
   }
 

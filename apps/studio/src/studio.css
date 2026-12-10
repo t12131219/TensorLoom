@@ -1375,3 +1375,16 @@ dd { margin: 0; }
   overflow: hidden;
   white-space: nowrap;
 }
+
+/* Opaque Edge Pills & Collapsible RL Sub-View */
+.tensor-edge {
+  background: var(--bg-app) !important;
+  box-shadow: 0 2px 8px #00000040;
+}
+.react-flow__edges { z-index: 1; }
+.react-flow__nodes { z-index: 2; }
+.react-flow__edgelabel-renderer { z-index: 15; }
+.rl-portal-pane.collapsed {
+  flex: 0 0 auto;
+  min-height: 0;
+}

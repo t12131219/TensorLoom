@@ -24,6 +24,7 @@ function Studio() {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [showCompose, setShowCompose] = useState(false);
   const [portalViewId, setPortalViewId] = useState<string>('');
+  const [portalOpen, setPortalOpen] = useState(true);
   const [portalLayout, setPortalLayout] = useState<Layout>();
   const [telemetry, setTelemetry] = useState<{
     git: { branch: string | null; dirty: boolean };
@@ -467,7 +468,7 @@ function Studio() {
             </div>
           )}
 
-          <div className={`canvas-stack${activePortalView ? ' dual-layer' : ''}`}>
+          <div className={`canvas-stack${activePortalView && portalOpen ? ' dual-layer' : ''}`}>
           <div className="canvas" aria-busy={state.loading || Boolean(graph && !layout && !layoutError)}>
             {graph && view && layout?.nodes.length ? (
               <GraphCanvas
@@ -514,39 +515,52 @@ function Studio() {
             )}
           </div>
           {graph && activePortalView && portalLayout && (
-            <div className="rl-portal-pane" aria-label="Internal module architecture portal">
+            <div className={`rl-portal-pane${portalOpen ? '' : ' collapsed'}`} aria-label="Internal module architecture portal">
               <div className="rl-portal-header">
                 <strong>{activePortalView.id} Internal Architecture (PyTorch Graph)</strong>
-                <div className="vw-segmented">
-                  {subModuleViews.map((sv) => (
-                    <button
-                      key={sv.id}
-                      type="button"
-                      className={activePortalView.id === sv.id ? 'active' : ''}
-                      onClick={() => setPortalViewId(sv.id)}
-                    >
-                      {sv.id}
-                    </button>
-                  ))}
+                <div className="vw-header-actions">
+                  {portalOpen && (
+                    <div className="vw-segmented">
+                      {subModuleViews.map((sv) => (
+                        <button
+                          key={sv.id}
+                          type="button"
+                          className={activePortalView.id === sv.id ? 'active' : ''}
+                          onClick={() => setPortalViewId(sv.id)}
+                        >
+                          {sv.id}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    className="vw-tiny-btn"
+                    onClick={() => setPortalOpen((open) => !open)}
+                  >
+                    {portalOpen ? '▾ Hide Sub-View' : '▴ Show Internal Net'}
+                  </button>
                 </div>
               </div>
-              <div className="rl-portal-canvas">
-                <GraphCanvas
-                  graph={graph}
-                  view={activePortalView}
-                  layout={portalLayout}
-                  theme={theme}
-                  mode={mode}
-                  stagedOps={stagedOps}
-                  selectedId={state.selectedId}
-                  overlay={state.overlay}
-                  select={state.selectNode}
-                  toggle={state.toggleGroup}
-                  onDropPreset={handleStagePreset}
-                  onConnectEdge={handleConnectEdge}
-                  onAutoFixEdge={handleAutoFixEdge}
-                />
-              </div>
+              {portalOpen && (
+                <div className="rl-portal-canvas">
+                  <GraphCanvas
+                    graph={graph}
+                    view={activePortalView}
+                    layout={portalLayout}
+                    theme={theme}
+                    mode={mode}
+                    stagedOps={stagedOps}
+                    selectedId={state.selectedId}
+                    overlay={state.overlay}
+                    select={state.selectNode}
+                    toggle={state.toggleGroup}
+                    onDropPreset={handleStagePreset}
+                    onConnectEdge={handleConnectEdge}
+                    onAutoFixEdge={handleAutoFixEdge}
+                  />
+                </div>
+              )}
             </div>
           )}
           </div>

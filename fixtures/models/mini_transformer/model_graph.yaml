@@ -1,0 +1,10 @@
+version: 1
+views:
+  - id: transformer
+    kind: module_graph
+    nodes:
+      - id: model
+        target: model.py:MiniTransformer
+        dummy_inputs:
+          - {shape: [2, 8], dtype: int64}
+    edges: []

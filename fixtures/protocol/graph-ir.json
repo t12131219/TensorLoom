@@ -1,0 +1,291 @@
+[
+  {
+    "name": "definitions and calls",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "ir_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "runtime_fingerprint": {
+        "python": "3.12.16",
+        "torch": "2.11.0+cu126",
+        "capture_backend": "FakeTensorMode/meta"
+      },
+      "views": [
+        {
+          "id": "main",
+          "kind": "module_graph",
+          "call_occurrence_ids": [
+            "main/model#1"
+          ]
+        }
+      ],
+      "module_definitions": [
+        {
+          "id": "main/model",
+          "kind": "TinyConvNet",
+          "target": "model.py:TinyConvNet",
+          "source_anchor": {
+            "file": "model.py",
+            "line": 1,
+            "column": 0,
+            "end_line": 4,
+            "end_column": 11
+          },
+          "ast_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "parameter_count": 112
+        }
+      ],
+      "call_occurrences": [
+        {
+          "id": "main/model#1",
+          "module_definition_id": "main/model",
+          "source_anchor": {
+            "file": "model.py",
+            "line": 1,
+            "column": 0,
+            "end_line": 4,
+            "end_column": 11
+          },
+          "ast_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "inputs": [],
+          "outputs": [
+            {
+              "port": "output",
+              "shape": [
+                1,
+                4,
+                1,
+                1
+              ],
+              "dtype": "float32"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "folding_groups": [],
+      "diagnostics": [],
+      "metrics_coverage": {
+        "shapes": "partial",
+        "parameter_count": "complete",
+        "dataflow": "partial"
+      }
+    }
+  },
+  {
+    "name": "call lacks AST hash",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "ir_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "runtime_fingerprint": {
+        "python": "3.12.16",
+        "torch": "2.11.0+cu126",
+        "capture_backend": "FakeTensorMode/meta"
+      },
+      "views": [
+        {
+          "id": "main",
+          "kind": "module_graph",
+          "call_occurrence_ids": [
+            "main/model#1"
+          ]
+        }
+      ],
+      "module_definitions": [
+        {
+          "id": "main/model",
+          "kind": "TinyConvNet",
+          "target": "model.py:TinyConvNet",
+          "source_anchor": {
+            "file": "model.py",
+            "line": 1,
+            "column": 0,
+            "end_line": 4,
+            "end_column": 11
+          },
+          "ast_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "parameter_count": 112
+        }
+      ],
+      "call_occurrences": [
+        {
+          "id": "main/model#1",
+          "module_definition_id": "main/model",
+          "source_anchor": {
+            "file": "model.py",
+            "line": 1,
+            "column": 0,
+            "end_line": 4,
+            "end_column": 11
+          },
+          "inputs": [],
+          "outputs": [
+            {
+              "port": "output",
+              "shape": [
+                1,
+                4,
+                1,
+                1
+              ],
+              "dtype": "float32"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "folding_groups": [],
+      "diagnostics": [],
+      "metrics_coverage": {
+        "shapes": "partial",
+        "parameter_count": "complete",
+        "dataflow": "partial"
+      }
+    }
+  },
+  {
+    "name": "incomplete runtime fingerprint",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "ir_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "runtime_fingerprint": {
+        "torch": "2.11.0"
+      },
+      "views": [
+        {
+          "id": "main",
+          "kind": "module_graph",
+          "call_occurrence_ids": [
+            "main/model#1"
+          ]
+        }
+      ],
+      "module_definitions": [
+        {
+          "id": "main/model",
+          "kind": "TinyConvNet",
+          "target": "model.py:TinyConvNet",
+          "source_anchor": {
+            "file": "model.py",
+            "line": 1,
+            "column": 0,
+            "end_line": 4,
+            "end_column": 11
+          },
+          "ast_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "parameter_count": 112
+        }
+      ],
+      "call_occurrences": [
+        {
+          "id": "main/model#1",
+          "module_definition_id": "main/model",
+          "source_anchor": {
+            "file": "model.py",
+            "line": 1,
+            "column": 0,
+            "end_line": 4,
+            "end_column": 11
+          },
+          "ast_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "inputs": [],
+          "outputs": [
+            {
+              "port": "output",
+              "shape": [
+                1,
+                4,
+                1,
+                1
+              ],
+              "dtype": "float32"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "folding_groups": [],
+      "diagnostics": [],
+      "metrics_coverage": {
+        "shapes": "partial",
+        "parameter_count": "complete",
+        "dataflow": "partial"
+      }
+    }
+  },
+  {
+    "name": "digest with trailing newline",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "ir_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
+      "runtime_fingerprint": {
+        "python": "3.12.16",
+        "torch": "2.11.0+cu126",
+        "capture_backend": "FakeTensorMode/meta"
+      },
+      "views": [
+        {
+          "id": "main",
+          "kind": "module_graph",
+          "call_occurrence_ids": [
+            "main/model#1"
+          ]
+        }
+      ],
+      "module_definitions": [
+        {
+          "id": "main/model",
+          "kind": "TinyConvNet",
+          "target": "model.py:TinyConvNet",
+          "source_anchor": {
+            "file": "model.py",
+            "line": 1,
+            "column": 0,
+            "end_line": 4,
+            "end_column": 11
+          },
+          "ast_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "parameter_count": 112
+        }
+      ],
+      "call_occurrences": [
+        {
+          "id": "main/model#1",
+          "module_definition_id": "main/model",
+          "source_anchor": {
+            "file": "model.py",
+            "line": 1,
+            "column": 0,
+            "end_line": 4,
+            "end_column": 11
+          },
+          "ast_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "inputs": [],
+          "outputs": [
+            {
+              "port": "output",
+              "shape": [
+                1,
+                4,
+                1,
+                1
+              ],
+              "dtype": "float32"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "folding_groups": [],
+      "diagnostics": [],
+      "metrics_coverage": {
+        "shapes": "partial",
+        "parameter_count": "complete",
+        "dataflow": "partial"
+      }
+    }
+  }
+]

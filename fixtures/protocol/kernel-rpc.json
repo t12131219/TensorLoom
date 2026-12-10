@@ -1,0 +1,512 @@
+[
+  {
+    "name": "ping request",
+    "valid": true,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "ping"
+    }
+  },
+  {
+    "name": "ping notification",
+    "valid": true,
+    "value": {
+      "jsonrpc": "2.0",
+      "method": "ping"
+    }
+  },
+  {
+    "name": "load request",
+    "valid": true,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "load_manifest",
+      "params": {
+        "manifest_path": "model_graph.yaml"
+      }
+    }
+  },
+  {
+    "name": "analysis request",
+    "valid": true,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "analyze_model",
+      "params": {
+        "manifest_path": "model_graph.yaml",
+        "view_id": "main"
+      }
+    }
+  },
+  {
+    "name": "diff request",
+    "valid": true,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "diff_graphs",
+      "params": {
+        "base": {
+          "schema_version": 1,
+          "ir_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "runtime_fingerprint": {
+            "python": "3.12.16",
+            "torch": "2.11.0+cu126",
+            "capture_backend": "FakeTensorMode/meta"
+          },
+          "views": [
+            {
+              "id": "main",
+              "kind": "module_graph",
+              "call_occurrence_ids": [
+                "main/model#1"
+              ]
+            }
+          ],
+          "module_definitions": [
+            {
+              "id": "main/model",
+              "kind": "TinyConvNet",
+              "target": "model.py:TinyConvNet",
+              "source_anchor": {
+                "file": "model.py",
+                "line": 1,
+                "column": 0,
+                "end_line": 4,
+                "end_column": 11
+              },
+              "ast_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "parameter_count": 112
+            }
+          ],
+          "call_occurrences": [
+            {
+              "id": "main/model#1",
+              "module_definition_id": "main/model",
+              "source_anchor": {
+                "file": "model.py",
+                "line": 1,
+                "column": 0,
+                "end_line": 4,
+                "end_column": 11
+              },
+              "ast_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "inputs": [],
+              "outputs": [
+                {
+                  "port": "output",
+                  "shape": [
+                    1,
+                    4,
+                    1,
+                    1
+                  ],
+                  "dtype": "float32"
+                }
+              ]
+            }
+          ],
+          "edges": [],
+          "folding_groups": [],
+          "diagnostics": [],
+          "metrics_coverage": {
+            "shapes": "partial",
+            "parameter_count": "complete",
+            "dataflow": "partial"
+          }
+        },
+        "target": {
+          "schema_version": 1,
+          "ir_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "runtime_fingerprint": {
+            "python": "3.12.16",
+            "torch": "2.11.0+cu126",
+            "capture_backend": "FakeTensorMode/meta"
+          },
+          "views": [
+            {
+              "id": "main",
+              "kind": "module_graph",
+              "call_occurrence_ids": [
+                "main/model#1"
+              ]
+            }
+          ],
+          "module_definitions": [
+            {
+              "id": "main/model",
+              "kind": "TinyConvNet",
+              "target": "model.py:TinyConvNet",
+              "source_anchor": {
+                "file": "model.py",
+                "line": 1,
+                "column": 0,
+                "end_line": 4,
+                "end_column": 11
+              },
+              "ast_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "parameter_count": 112
+            }
+          ],
+          "call_occurrences": [
+            {
+              "id": "main/model#1",
+              "module_definition_id": "main/model",
+              "source_anchor": {
+                "file": "model.py",
+                "line": 1,
+                "column": 0,
+                "end_line": 4,
+                "end_column": 11
+              },
+              "ast_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "inputs": [],
+              "outputs": [
+                {
+                  "port": "output",
+                  "shape": [
+                    1,
+                    4,
+                    1,
+                    1
+                  ],
+                  "dtype": "float32"
+                }
+              ]
+            }
+          ],
+          "edges": [],
+          "folding_groups": [],
+          "diagnostics": [],
+          "metrics_coverage": {
+            "shapes": "partial",
+            "parameter_count": "complete",
+            "dataflow": "partial"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "ping result",
+    "valid": true,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "status": "ok"
+      }
+    }
+  },
+  {
+    "name": "load result",
+    "valid": true,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "version": 1,
+        "env": {
+          "ssh_host": "builder",
+          "python": "/opt/python",
+          "device": "meta"
+        },
+        "views": [
+          {
+            "id": "main",
+            "kind": "module_graph",
+            "nodes": [
+              {
+                "id": "model",
+                "target": "model.py:TinyConvNet",
+                "init_kwargs": {
+                  "channels": 4
+                },
+                "dummy_inputs": [
+                  {
+                    "shape": [
+                      1,
+                      3,
+                      8,
+                      8
+                    ],
+                    "dtype": "float32"
+                  }
+                ]
+              }
+            ],
+            "edges": []
+          },
+          {
+            "id": "system",
+            "kind": "system_graph",
+            "nodes": [
+              {
+                "id": "pipeline",
+                "target": "pipeline.py:Pipeline"
+              }
+            ],
+            "edges": []
+          }
+        ],
+        "custom_components": [
+          {
+            "id": "conv",
+            "target": "custom.py:Conv"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "analysis result",
+    "valid": true,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "schema_version": 1,
+        "ir_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "runtime_fingerprint": {
+          "python": "3.12.16",
+          "torch": "2.11.0+cu126",
+          "capture_backend": "FakeTensorMode/meta"
+        },
+        "views": [
+          {
+            "id": "main",
+            "kind": "module_graph",
+            "call_occurrence_ids": [
+              "main/model#1"
+            ]
+          }
+        ],
+        "module_definitions": [
+          {
+            "id": "main/model",
+            "kind": "TinyConvNet",
+            "target": "model.py:TinyConvNet",
+            "source_anchor": {
+              "file": "model.py",
+              "line": 1,
+              "column": 0,
+              "end_line": 4,
+              "end_column": 11
+            },
+            "ast_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "parameter_count": 112
+          }
+        ],
+        "call_occurrences": [
+          {
+            "id": "main/model#1",
+            "module_definition_id": "main/model",
+            "source_anchor": {
+              "file": "model.py",
+              "line": 1,
+              "column": 0,
+              "end_line": 4,
+              "end_column": 11
+            },
+            "ast_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "inputs": [],
+            "outputs": [
+              {
+                "port": "output",
+                "shape": [
+                  1,
+                  4,
+                  1,
+                  1
+                ],
+                "dtype": "float32"
+              }
+            ]
+          }
+        ],
+        "edges": [],
+        "folding_groups": [],
+        "diagnostics": [],
+        "metrics_coverage": {
+          "shapes": "partial",
+          "parameter_count": "complete",
+          "dataflow": "partial"
+        }
+      }
+    }
+  },
+  {
+    "name": "diff result",
+    "valid": true,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "base_ir_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "target_ir_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "nodes": {
+          "added": [
+            "main/add#1"
+          ],
+          "removed": [],
+          "modified": [
+            {
+              "id": "main/model#1",
+              "fields": [
+                "outputs"
+              ]
+            }
+          ],
+          "renamed": [
+            {
+              "from_id": "main/old#1",
+              "to_id": "main/new#1"
+            }
+          ]
+        },
+        "edges": {
+          "added": [],
+          "removed": [
+            "old-edge"
+          ],
+          "modified": [],
+          "renamed": []
+        },
+        "summary": {
+          "added": 1,
+          "removed": 1,
+          "modified": 1,
+          "renamed": 1
+        }
+      }
+    }
+  },
+  {
+    "name": "error result",
+    "valid": true,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": null,
+      "error": {
+        "code": -32602,
+        "message": "Invalid params"
+      }
+    }
+  },
+  {
+    "name": "analysis requires a manifest path",
+    "valid": false,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "analyze_model",
+      "params": {
+        "view_id": "main"
+      }
+    }
+  },
+  {
+    "name": "cross-schema result validation",
+    "valid": false,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "schema_version": 1,
+        "ir_hash": "bad",
+        "runtime_fingerprint": {
+          "python": "3.12.16",
+          "torch": "2.11.0+cu126",
+          "capture_backend": "FakeTensorMode/meta"
+        },
+        "views": [
+          {
+            "id": "main",
+            "kind": "module_graph",
+            "call_occurrence_ids": [
+              "main/model#1"
+            ]
+          }
+        ],
+        "module_definitions": [
+          {
+            "id": "main/model",
+            "kind": "TinyConvNet",
+            "target": "model.py:TinyConvNet",
+            "source_anchor": {
+              "file": "model.py",
+              "line": 1,
+              "column": 0,
+              "end_line": 4,
+              "end_column": 11
+            },
+            "ast_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "parameter_count": 112
+          }
+        ],
+        "call_occurrences": [
+          {
+            "id": "main/model#1",
+            "module_definition_id": "main/model",
+            "source_anchor": {
+              "file": "model.py",
+              "line": 1,
+              "column": 0,
+              "end_line": 4,
+              "end_column": 11
+            },
+            "ast_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "inputs": [],
+            "outputs": [
+              {
+                "port": "output",
+                "shape": [
+                  1,
+                  4,
+                  1,
+                  1
+                ],
+                "dtype": "float32"
+              }
+            ]
+          }
+        ],
+        "edges": [],
+        "folding_groups": [],
+        "diagnostics": [],
+        "metrics_coverage": {
+          "shapes": "partial",
+          "parameter_count": "complete",
+          "dataflow": "partial"
+        }
+      }
+    }
+  },
+  {
+    "name": "boolean ID",
+    "valid": false,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": true,
+      "method": "ping"
+    }
+  },
+  {
+    "name": "result and error are exclusive",
+    "valid": false,
+    "value": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {
+        "status": "ok"
+      },
+      "error": {
+        "code": -32602,
+        "message": "Invalid params"
+      }
+    }
+  }
+]

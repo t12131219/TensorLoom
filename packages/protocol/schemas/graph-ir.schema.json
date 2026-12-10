@@ -1,0 +1,537 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tensorloom.dev/schemas/graph-ir.schema.json",
+  "title": "GraphIR",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "ir_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "runtime_fingerprint": {
+      "type": "object",
+      "properties": {
+        "python": {
+          "type": "string",
+          "minLength": 1
+        },
+        "torch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "capture_backend": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "python",
+        "torch",
+        "capture_backend"
+      ],
+      "additionalProperties": false
+    },
+    "views": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "module_graph",
+              "system_graph"
+            ]
+          },
+          "call_occurrence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "call_occurrence_ids"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "module_definitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/moduleDefinition"
+      }
+    },
+    "call_occurrences": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/callOccurrence"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "node_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "port": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "node_id",
+              "port"
+            ],
+            "additionalProperties": false
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "node_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "port": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "node_id",
+              "port"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "target"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "folding_groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "node_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "node_ids"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "node_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "severity",
+          "code",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "metrics_coverage": {
+      "type": "object",
+      "properties": {
+        "shapes": {
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable"
+          ]
+        },
+        "parameter_count": {
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable"
+          ]
+        },
+        "dataflow": {
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable"
+          ]
+        },
+        "forward_flops": {
+          "description": "Coverage of the forward FLOP estimate under the kernel's operation-counting convention.",
+          "enum": [
+            "exact",
+            "partial",
+            "unknown"
+          ]
+        },
+        "activation_bytes": {
+          "enum": [
+            "exact",
+            "partial",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "shapes",
+        "parameter_count",
+        "dataflow"
+      ],
+      "additionalProperties": false
+    },
+    "metrics": {
+      "description": "Totals across the selected captures. Shared parameter objects count once. Activation bytes sum measured module outputs for the forward pass.",
+      "type": "object",
+      "properties": {
+        "parameter_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "forward_flops": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activation_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "ir_hash",
+    "runtime_fingerprint",
+    "views",
+    "module_definitions",
+    "call_occurrences",
+    "edges",
+    "folding_groups",
+    "diagnostics",
+    "metrics_coverage"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "moduleDefinition": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_anchor": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "column": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "end_line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "end_column": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "start_line": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "file",
+            "line",
+            "column",
+            "end_line",
+            "end_column"
+          ],
+          "additionalProperties": false
+        },
+        "ast_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "parameter_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "init_signature": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "positional_only",
+                  "positional_or_keyword",
+                  "var_positional",
+                  "keyword_only",
+                  "var_keyword"
+                ]
+              },
+              "annotation": {
+                "type": "string"
+              },
+              "default": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "init_kwargs": {
+          "type": "object"
+        },
+        "parameter_shapes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "structural_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "target",
+        "source_anchor",
+        "ast_hash"
+      ],
+      "additionalProperties": false
+    },
+    "callOccurrence": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "module_definition_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_anchor": {
+          "type": "object",
+          "properties": {
+            "file": {
+              "type": "string",
+              "minLength": 1
+            },
+            "line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "column": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "end_line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "end_column": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "start_line": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "file",
+            "line",
+            "column",
+            "end_line",
+            "end_column"
+          ],
+          "additionalProperties": false
+        },
+        "ast_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "port": {
+                "type": "string",
+                "minLength": 1
+              },
+              "shape": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "dtype": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "port",
+              "shape",
+              "dtype"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "port": {
+                "type": "string",
+                "minLength": 1
+              },
+              "shape": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "dtype": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "port",
+              "shape",
+              "dtype"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "opaque": {
+          "type": "boolean"
+        },
+        "metrics": {
+          "type": "object",
+          "properties": {
+            "forward_flops": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "activation_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "module_definition_id",
+        "source_anchor",
+        "ast_hash",
+        "inputs",
+        "outputs"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

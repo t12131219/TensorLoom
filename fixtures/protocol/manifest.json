@@ -1,0 +1,256 @@
+[
+  {
+    "name": "module and system views",
+    "valid": true,
+    "value": {
+      "version": 1,
+      "env": {
+        "ssh_host": "builder",
+        "python": "/opt/python",
+        "device": "meta"
+      },
+      "views": [
+        {
+          "id": "main",
+          "kind": "module_graph",
+          "nodes": [
+            {
+              "id": "model",
+              "target": "model.py:TinyConvNet",
+              "init_kwargs": {
+                "channels": 4
+              },
+              "dummy_inputs": [
+                {
+                  "shape": [
+                    1,
+                    3,
+                    8,
+                    8
+                  ],
+                  "dtype": "float32"
+                }
+              ]
+            }
+          ],
+          "edges": []
+        },
+        {
+          "id": "system",
+          "kind": "system_graph",
+          "nodes": [
+            {
+              "id": "pipeline",
+              "target": "pipeline.py:Pipeline"
+            }
+          ],
+          "edges": []
+        }
+      ],
+      "custom_components": [
+        {
+          "id": "conv",
+          "target": "custom.py:Conv"
+        }
+      ]
+    }
+  },
+  {
+    "name": "environment omitted",
+    "valid": true,
+    "value": {
+      "version": 1,
+      "views": [
+        {
+          "id": "main",
+          "kind": "module_graph",
+          "nodes": [
+            {
+              "id": "model",
+              "target": "model.py:TinyConvNet",
+              "init_kwargs": {
+                "channels": 4
+              },
+              "dummy_inputs": [
+                {
+                  "shape": [
+                    1,
+                    3,
+                    8,
+                    8
+                  ],
+                  "dtype": "float32"
+                }
+              ]
+            }
+          ],
+          "edges": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "version is not coerced",
+    "valid": false,
+    "value": {
+      "version": "1",
+      "env": {
+        "ssh_host": "builder",
+        "python": "/opt/python",
+        "device": "meta"
+      },
+      "views": [
+        {
+          "id": "main",
+          "kind": "module_graph",
+          "nodes": [
+            {
+              "id": "model",
+              "target": "model.py:TinyConvNet",
+              "init_kwargs": {
+                "channels": 4
+              },
+              "dummy_inputs": [
+                {
+                  "shape": [
+                    1,
+                    3,
+                    8,
+                    8
+                  ],
+                  "dtype": "float32"
+                }
+              ]
+            }
+          ],
+          "edges": []
+        },
+        {
+          "id": "system",
+          "kind": "system_graph",
+          "nodes": [
+            {
+              "id": "pipeline",
+              "target": "pipeline.py:Pipeline"
+            }
+          ],
+          "edges": []
+        }
+      ],
+      "custom_components": [
+        {
+          "id": "conv",
+          "target": "custom.py:Conv"
+        }
+      ]
+    }
+  },
+  {
+    "name": "negative dimension",
+    "valid": false,
+    "value": {
+      "version": 1,
+      "env": {
+        "ssh_host": "builder",
+        "python": "/opt/python",
+        "device": "meta"
+      },
+      "views": [
+        {
+          "id": "main",
+          "kind": "module_graph",
+          "nodes": [
+            {
+              "id": "model",
+              "target": "model.py:TinyConvNet",
+              "init_kwargs": {
+                "channels": 4
+              },
+              "dummy_inputs": [
+                {
+                  "shape": [
+                    -1,
+                    3
+                  ],
+                  "dtype": "float32"
+                }
+              ]
+            }
+          ],
+          "edges": []
+        },
+        {
+          "id": "system",
+          "kind": "system_graph",
+          "nodes": [
+            {
+              "id": "pipeline",
+              "target": "pipeline.py:Pipeline"
+            }
+          ],
+          "edges": []
+        }
+      ],
+      "custom_components": [
+        {
+          "id": "conv",
+          "target": "custom.py:Conv"
+        }
+      ]
+    }
+  },
+  {
+    "name": "unknown environment field",
+    "valid": false,
+    "value": {
+      "version": 1,
+      "env": {
+        "hostname": "builder"
+      },
+      "views": [
+        {
+          "id": "main",
+          "kind": "module_graph",
+          "nodes": [
+            {
+              "id": "model",
+              "target": "model.py:TinyConvNet",
+              "init_kwargs": {
+                "channels": 4
+              },
+              "dummy_inputs": [
+                {
+                  "shape": [
+                    1,
+                    3,
+                    8,
+                    8
+                  ],
+                  "dtype": "float32"
+                }
+              ]
+            }
+          ],
+          "edges": []
+        },
+        {
+          "id": "system",
+          "kind": "system_graph",
+          "nodes": [
+            {
+              "id": "pipeline",
+              "target": "pipeline.py:Pipeline"
+            }
+          ],
+          "edges": []
+        }
+      ],
+      "custom_components": [
+        {
+          "id": "conv",
+          "target": "custom.py:Conv"
+        }
+      ]
+    }
+  }
+]

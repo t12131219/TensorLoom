@@ -1,0 +1,108 @@
+[
+  {
+    "name": "object parameter schema",
+    "valid": true,
+    "value": {
+      "id": "conv",
+      "version": "1.0.0",
+      "match_node_kinds": [
+        "Conv2d"
+      ],
+      "param_schema": {
+        "type": "object",
+        "properties": {
+          "expanded": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ports": [
+        {
+          "id": "image",
+          "direction": "input"
+        },
+        {
+          "id": "features",
+          "direction": "output"
+        }
+      ],
+      "shape_rule_id": "conv2d"
+    }
+  },
+  {
+    "name": "boolean parameter schema",
+    "valid": true,
+    "value": {
+      "id": "conv",
+      "version": "1.0.0",
+      "match_node_kinds": [
+        "Conv2d"
+      ],
+      "param_schema": false,
+      "ports": [
+        {
+          "id": "image",
+          "direction": "input"
+        },
+        {
+          "id": "features",
+          "direction": "output"
+        }
+      ],
+      "shape_rule_id": "conv2d"
+    }
+  },
+  {
+    "name": "unknown port direction",
+    "valid": false,
+    "value": {
+      "id": "conv",
+      "version": "1.0.0",
+      "match_node_kinds": [
+        "Conv2d"
+      ],
+      "param_schema": {
+        "type": "object",
+        "properties": {
+          "expanded": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ports": [
+        {
+          "id": "image",
+          "direction": "left"
+        },
+        {
+          "id": "features",
+          "direction": "output"
+        }
+      ],
+      "shape_rule_id": "conv2d"
+    }
+  },
+  {
+    "name": "params require a JSON Schema",
+    "valid": false,
+    "value": {
+      "id": "conv",
+      "version": "1.0.0",
+      "match_node_kinds": [
+        "Conv2d"
+      ],
+      "param_schema": [],
+      "ports": [
+        {
+          "id": "image",
+          "direction": "input"
+        },
+        {
+          "id": "features",
+          "direction": "output"
+        }
+      ],
+      "shape_rule_id": "conv2d"
+    }
+  }
+]

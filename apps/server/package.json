@@ -1,0 +1,27 @@
+{
+  "name": "@tensorloom/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "npm run build -w @tensorloom/protocol && npm run build && npm start",
+    "start": "node dist/index.js",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "mcp": "node dist/mcp/index.js"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.0.0",
+    "@fastify/websocket": "^11.3.8",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@tensorloom/protocol": "0.1.0",
+    "diff": "^8.0.4",
+    "fastify": "^5.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.3"
+  }
+}

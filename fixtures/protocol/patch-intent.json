@@ -1,0 +1,163 @@
+[
+  {
+    "name": "edit operations",
+    "valid": true,
+    "value": {
+      "intent_id": "patch-1",
+      "base_revision": "rev-1",
+      "source_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "edit_existing",
+      "staging_ops": [
+        {
+          "op": "set_init_kwarg",
+          "node_id": "main/model",
+          "key": "channels",
+          "value": 8
+        },
+        {
+          "op": "connect",
+          "edge": {
+            "id": "e1",
+            "source": {
+              "node_id": "main/model#1",
+              "port": "output"
+            },
+            "target": {
+              "node_id": "main/add#1",
+              "port": "args/0"
+            }
+          }
+        }
+      ],
+      "frontend_shape_warnings": [
+        {
+          "code": "pending_capture",
+          "message": "Output shape needs verification"
+        }
+      ],
+      "verify_with": [
+        "analyze_model",
+        "diff_graphs"
+      ]
+    }
+  },
+  {
+    "name": "scaffold operations",
+    "valid": true,
+    "value": {
+      "intent_id": "patch-1",
+      "base_revision": null,
+      "source_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "scaffold_from_scratch",
+      "staging_ops": [
+        {
+          "op": "add_node",
+          "node_id": "new",
+          "target": "model.py:New",
+          "init_kwargs": {}
+        },
+        {
+          "op": "remove_node",
+          "node_id": "old"
+        },
+        {
+          "op": "disconnect",
+          "edge_id": "e1"
+        }
+      ],
+      "frontend_shape_warnings": [
+        {
+          "code": "pending_capture",
+          "message": "Output shape needs verification"
+        }
+      ],
+      "verify_with": [
+        "analyze_model",
+        "diff_graphs"
+      ]
+    }
+  },
+  {
+    "name": "operation payload does not match discriminator",
+    "valid": false,
+    "value": {
+      "intent_id": "patch-1",
+      "base_revision": "rev-1",
+      "source_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "edit_existing",
+      "staging_ops": [
+        {
+          "op": "remove_node",
+          "node_id": "main/model",
+          "key": "channels",
+          "value": 8
+        },
+        {
+          "op": "connect",
+          "edge": {
+            "id": "e1",
+            "source": {
+              "node_id": "main/model#1",
+              "port": "output"
+            },
+            "target": {
+              "node_id": "main/add#1",
+              "port": "args/0"
+            }
+          }
+        }
+      ],
+      "frontend_shape_warnings": [
+        {
+          "code": "pending_capture",
+          "message": "Output shape needs verification"
+        }
+      ],
+      "verify_with": [
+        "analyze_model",
+        "diff_graphs"
+      ]
+    }
+  },
+  {
+    "name": "verification method is unknown",
+    "valid": false,
+    "value": {
+      "intent_id": "patch-1",
+      "base_revision": "rev-1",
+      "source_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mode": "edit_existing",
+      "staging_ops": [
+        {
+          "op": "set_init_kwarg",
+          "node_id": "main/model",
+          "key": "channels",
+          "value": 8
+        },
+        {
+          "op": "connect",
+          "edge": {
+            "id": "e1",
+            "source": {
+              "node_id": "main/model#1",
+              "port": "output"
+            },
+            "target": {
+              "node_id": "main/add#1",
+              "port": "args/0"
+            }
+          }
+        }
+      ],
+      "frontend_shape_warnings": [
+        {
+          "code": "pending_capture",
+          "message": "Output shape needs verification"
+        }
+      ],
+      "verify_with": [
+        "ping"
+      ]
+    }
+  }
+]

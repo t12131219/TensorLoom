@@ -1,0 +1,102 @@
+[
+  {
+    "name": "positions groups and widget binding",
+    "valid": true,
+    "value": {
+      "schema_version": 1,
+      "nodes": {
+        "main/model#1": {
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+            "position": {
+              "x": 4.5,
+              "y": -2
+            },
+            "widget_binding": {
+              "widget_id": "conv",
+              "version": "1.0.0",
+              "params": {
+                "expanded": true
+              }
+            }
+          }
+        }
+      },
+      "semantic_groups": [
+        {
+          "id": "encoder",
+          "label": "Encoder",
+          "members": [
+            {
+              "node_id": "main/model#1",
+              "ast_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "invalid AST key",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "nodes": {
+        "main/model#1": {
+          "bad": {
+            "position": {
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      "semantic_groups": [
+        {
+          "id": "encoder",
+          "label": "Encoder",
+          "members": [
+            {
+              "node_id": "main/model#1",
+              "ast_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "position needs both axes",
+    "valid": false,
+    "value": {
+      "schema_version": 1,
+      "nodes": {
+        "main/model#1": {
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+            "position": {
+              "x": 0
+            },
+            "widget_binding": {
+              "widget_id": "conv",
+              "version": "1.0.0",
+              "params": {
+                "expanded": true
+              }
+            }
+          }
+        }
+      },
+      "semantic_groups": [
+        {
+          "id": "encoder",
+          "label": "Encoder",
+          "members": [
+            {
+              "node_id": "main/model#1",
+              "ast_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

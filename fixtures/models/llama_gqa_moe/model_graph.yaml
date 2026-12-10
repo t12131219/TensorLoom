@@ -1,0 +1,18 @@
+version: 1
+env:
+  device: meta
+views:
+  - id: llama_moe
+    kind: module_graph
+    nodes:
+      - id: model
+        target: model.py:LlamaGqaMoe
+        init_kwargs:
+          vocab_size: 2048
+          embed_dim: 256
+          num_layers: 4
+          num_heads: 16
+          num_kv_heads: 4
+        dummy_inputs:
+          - {shape: [2, 16], dtype: int64}
+    edges: []

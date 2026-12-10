@@ -1,0 +1,46 @@
+version: 1
+views:
+  - id: rollout
+    kind: system_graph
+    nodes:
+      - id: env
+        target: model.py:Environment
+        dummy_inputs:
+          - {shape: [2, 8], dtype: float32}
+      - id: actor
+        target: model.py:ActorNet
+        dummy_inputs:
+          - {shape: [2, 8], dtype: float32}
+      - id: critic
+        target: model.py:CriticNet
+        dummy_inputs:
+          - {shape: [2, 8], dtype: float32}
+    edges:
+      - id: observation-to-actor
+        source: {node_id: env, port: output}
+        target: {node_id: actor, port: args/0}
+      - id: observation-to-critic
+        source: {node_id: env, port: output}
+        target: {node_id: critic, port: args/0}
+      - id: policy-to-env
+        source: {node_id: actor, port: output}
+        target: {node_id: env, port: policy_logits}
+      - id: value-to-env
+        source: {node_id: critic, port: output}
+        target: {node_id: env, port: value_estimate}
+  - id: actor
+    kind: module_graph
+    nodes:
+      - id: actor
+        target: model.py:ActorNet
+        dummy_inputs:
+          - {shape: [2, 8], dtype: float32}
+    edges: []
+  - id: critic
+    kind: module_graph
+    nodes:
+      - id: critic
+        target: model.py:CriticNet
+        dummy_inputs:
+          - {shape: [2, 8], dtype: float32}
+    edges: []

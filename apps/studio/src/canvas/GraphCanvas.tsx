@@ -1,0 +1,481 @@
+import { useCallback, useEffect, useMemo, type CSSProperties } from 'react';
+import {
+  Background,
+  BackgroundVariant,
+  BaseEdge,
+  Controls,
+  EdgeLabelRenderer,
+  Handle,
+  MarkerType,
+  Position,
+  ReactFlow,
+  getSmoothStepPath,
+  useReactFlow,
+  type Connection,
+  type Edge,
+  type EdgeProps,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react';
+import type { GraphDiff, GraphIR } from '@tensorloom/protocol';
+import type { GraphShapeResult } from '@tensorloom/shape';
+import type { PresetComponent, StagingOp } from '../api.js';
+import { type LayoutEdge, type LayoutNode } from '../layout/elkLayout.js';
+import type { Theme } from '../store.js';
+import { callName, metrics, nodeMetric, tensorShape, type Metric } from './model.js';
+
+export type Layout = { nodes: LayoutNode[]; edges: LayoutEdge[] };
+type Family = 'attn' | 'conv' | 'linear' | 'norm' | 'embed' | 'act' | 'default';
+type DiffKind = 'added' | 'modified' | 'removed' | 'renamed';
+
+type CanvasNode = Node<
+  {
+    name: string;
+    kind: string;
+    family: Family;
+    shape?: string;
+    badge?: string;
+    diffKind?: DiffKind;
+    shapeStatus?: 'compatible' | 'mismatch' | 'unknown';
+    shapeMessage?: string;
+    staged?: boolean;
+    heat?: number;
+    metric?: string;
+    toggle?: () => void;
+    expanded?: boolean;
+  },
+  'module' | 'system' | 'opaque' | 'group' | 'container' | 'residual'
+>;
+type CanvasEdge = Edge<LayoutEdge & { diffKind?: DiffKind; shapeMismatch?: string; onAutoFix?: () => void }, 'routed'>;
+
+function moduleFamily(kind: string): Family {
+  const k = kind.toLowerCase();
+  if (k.includes('attention') || k.includes('mha') || k.includes('gqa')) return 'attn';
+  if (k.includes('conv') || k.includes('pool')) return 'conv';
+  if (k.includes('linear') || k.includes('mlp') || k.includes('moe')) return 'linear';
+  if (k.includes('norm')) return 'norm';
+  if (k.includes('embed')) return 'embed';
+  if (k.includes('relu') || k.includes('gelu') || k.includes('silu') || k.includes('tanh') || k.includes('sigmoid'))
+    return 'act';
+  return 'default';
+}
+
+function FitViewOnLayout({ layout, mode }: { layout: Layout; mode: string }) {
+  const { fitView } = useReactFlow();
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      void fitView({ padding: 0.22, maxZoom: 1.15, duration: 220 });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [fitView, layout, mode]);
+  return null;
+}
+
+const diffLabel: Record<DiffKind, string> = {
+  added: '+ ADDED',
+  modified: '~ MODIFIED',
+  removed: '- REMOVED',
+  renamed: '⇄ RENAMED',
+};
+
+function GraphNode({ data, type, selected }: NodeProps<CanvasNode>) {
+  const diffClass = data.diffKind ? ` diff-${data.diffKind}` : '';
+  const stagedClass = data.staged ? ' is-staged' : '';
+  const shapeClass = data.shapeStatus === 'mismatch' ? ' shape-mismatch' : '';
+  return (
+    <div
+      className={`graph-node ${type} fam-${data.family}${diffClass}${stagedClass}${shapeClass}${selected ? ' selected' : ''}`}
+      style={{ '--heat': data.heat ?? 0 } as CSSProperties}
+      title={data.shapeMessage}
+    >
+      <Handle type="target" position={Position.Top} isConnectable={true} />
+      <div className="node-top">
+        <span className="node-icon" aria-hidden="true">
+          {type === 'opaque' ? '!' : type === 'group' ? '▤' : type === 'system' ? '◇' : '▦'}
+        </span>
+        <strong title={data.name}>{data.name}</strong>
+        {data.shapeStatus === 'mismatch' ? (
+          <span className="shape-err-pill" title={data.shapeMessage}>
+            ⚠ SHAPE
+          </span>
+        ) : data.diffKind ? (
+          <span className={`diff-pill diff-pill-${data.diffKind}`}>{diffLabel[data.diffKind]}</span>
+        ) : data.staged ? (
+          <span className="staged-pill">STAGED</span>
+        ) : data.toggle ? (
+          <button
+            className="node-badge nodrag nopan"
+            type="button"
+            aria-expanded={data.expanded}
+            aria-label={data.expanded ? 'Fold repeated modules' : 'Expand repeated modules'}
+            onClick={(event) => {
+              event.stopPropagation();
+              data.toggle?.();
+            }}
+          >
+            {data.badge}
+            {!data.expanded ? ' ▸' : ''}
+          </button>
+        ) : (
+          data.badge && <span className="node-badge">{data.badge}</span>
+        )}
+      </div>
+      <div className="node-kind" title={data.kind}>
+        {data.kind}
+      </div>
+      <div className="node-bottom" title={data.shape}>
+        {data.shape ?? '—'}
+        {data.metric && <span>{data.metric}</span>}
+      </div>
+      <Handle type="source" position={Position.Bottom} isConnectable={true} />
+    </div>
+  );
+}
+
+function buildSkipPath(sx: number, sy: number, tx: number, ty: number) {
+  const dropY = sy + 14;
+  const laneX = Math.max(sx, tx) + 142;
+  const r = 10;
+  return `M ${sx} ${sy} L ${sx} ${dropY - r} Q ${sx} ${dropY} ${sx + r} ${dropY} L ${laneX - r} ${dropY} Q ${laneX} ${dropY} ${laneX} ${dropY + r} L ${laneX} ${ty - r} Q ${laneX} ${ty} ${laneX - r} ${ty} L ${tx} ${ty}`;
+}
+
+function RoutedEdge(props: EdgeProps<CanvasEdge>) {
+  const layout = props.data;
+  const [smoothPath, labelX, labelY] = getSmoothStepPath({
+    sourceX: props.sourceX,
+    sourceY: props.sourceY,
+    sourcePosition: props.sourcePosition,
+    targetX: props.targetX,
+    targetY: props.targetY,
+    targetPosition: props.targetPosition,
+    borderRadius: 12,
+  });
+  const path = layout?.isSkip
+    ? buildSkipPath(props.sourceX, props.sourceY, props.targetX, props.targetY)
+    : smoothPath;
+  const diffKind = layout?.diffKind;
+  return (
+    <>
+      <BaseEdge
+        id={props.id}
+        path={path}
+        markerEnd={props.markerEnd}
+        className={`${layout?.isSkip ? 'edge-skip ' : ''}${diffKind ? `edge-diff-${diffKind}` : ''}`.trim() || undefined}
+      />
+      {layout?.shapeMismatch ? (
+        <EdgeLabelRenderer>
+          <button
+            type="button"
+            className="edge-autofix-pill nodrag nopan"
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+            onClick={() => layout.onAutoFix?.()}
+            title={layout.shapeMismatch}
+          >
+            ⚠ Shape Mismatch · Auto-fix via Agent
+          </button>
+        </EdgeLabelRenderer>
+      ) : (
+        layout?.label && (
+          <EdgeLabelRenderer>
+            <span
+              className={`tensor-edge${diffKind ? ` edge-label-${diffKind}` : ''}`}
+              style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+            >
+              {layout.label}
+            </span>
+          </EdgeLabelRenderer>
+        )
+      )}
+    </>
+  );
+}
+
+function ContainerNode({ data, selected }: NodeProps<CanvasNode>) {
+  return (
+    <div className={`graph-container${selected ? ' selected' : ''}`}>
+      <div className="container-header">
+        <span className="container-title">
+          {data.name} <code>{data.badge}</code>
+        </span>
+        {data.toggle && (
+          <button
+            type="button"
+            className="node-badge nodrag nopan"
+            onClick={(event) => {
+              event.stopPropagation();
+              data.toggle?.();
+            }}
+          >
+            − Fold
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ResidualNode({ data, selected }: NodeProps<CanvasNode>) {
+  return (
+    <div className={`graph-residual${selected ? ' selected' : ''}`} title={`Residual Add (${data.shape ?? 'tensor'})`}>
+      <Handle type="target" position={Position.Top} isConnectable={true} />
+      <Handle id="skip" type="target" position={Position.Right} isConnectable={true} />
+      <span aria-hidden="true">+</span>
+      <Handle type="source" position={Position.Bottom} isConnectable={true} />
+    </div>
+  );
+}
+
+const nodeTypes = {
+  module: GraphNode,
+  system: GraphNode,
+  opaque: GraphNode,
+  group: GraphNode,
+  container: ContainerNode,
+  residual: ResidualNode,
+};
+const edgeTypes = { routed: RoutedEdge };
+
+export function GraphCanvas({
+  graph,
+  view,
+  layout,
+  theme,
+  mode,
+  graphDiff,
+  shapeResult,
+  stagedOps,
+  selectedId,
+  overlay,
+  select,
+  toggle,
+  onDropPreset,
+  onConnectEdge,
+  onAutoFixEdge,
+}: {
+  graph: GraphIR;
+  view: GraphIR['views'][number];
+  layout: Layout;
+  theme: Theme;
+  mode: string;
+  graphDiff?: GraphDiff;
+  shapeResult?: GraphShapeResult;
+  stagedOps: StagingOp[];
+  selectedId?: string;
+  overlay: Metric | '';
+  select: (id?: string) => void;
+  toggle: (groupId: string, memberId: string) => void;
+  onDropPreset?: (preset: PresetComponent) => void;
+  onConnectEdge?: (sourceId: string, targetId: string) => void;
+  onAutoFixEdge?: (edgeId: string, message: string) => void;
+}) {
+  const definitions = useMemo(() => new Map(graph.module_definitions.map((def) => [def.id, def])), [graph]);
+
+  const diffNodeMap = useMemo(() => {
+    const map = new Map<string, DiffKind>();
+    if (!graphDiff) return map;
+    for (const id of graphDiff.nodes.added) map.set(id, 'added');
+    for (const id of graphDiff.nodes.removed) map.set(id, 'removed');
+    for (const item of graphDiff.nodes.modified) map.set(item.id, 'modified');
+    for (const item of graphDiff.nodes.renamed) map.set(item.to_id, 'renamed');
+    return map;
+  }, [graphDiff]);
+
+  const diffEdgeMap = useMemo(() => {
+    const map = new Map<string, DiffKind>();
+    if (!graphDiff) return map;
+    for (const id of graphDiff.edges.added) map.set(id, 'added');
+    for (const id of graphDiff.edges.removed) map.set(id, 'removed');
+    for (const item of graphDiff.edges.modified) map.set(item.id, 'modified');
+    for (const item of graphDiff.edges.renamed) map.set(item.to_id, 'renamed');
+    return map;
+  }, [graphDiff]);
+
+  const stagedNodeIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const op of stagedOps) {
+      if ('node_id' in op && op.node_id) set.add(op.node_id);
+      if (op.op === 'connect') {
+        set.add(op.edge.source.node_id);
+        set.add(op.edge.target.node_id);
+      }
+    }
+    return set;
+  }, [stagedOps]);
+
+  const nodes = useMemo<CanvasNode[]>(() => {
+    const values = layout.nodes.map((node) => (overlay ? nodeMetric(node, definitions, overlay) : undefined));
+    const max = values.reduce<number>((highest, value) => Math.max(highest, value ?? 0), 0);
+    const groupMembers = new Map(
+      graph.folding_groups.flatMap((group) => group.node_ids.map((id) => [id, group] as const)),
+    );
+    return layout.nodes.map((node, index) => {
+      const call = node.calls[0];
+      const definition = definitions.get(call.module_definition_id);
+      const system = view.kind === 'system_graph' && call.module_definition_id.split('/').length === 2;
+      const type = node.isContainer
+        ? 'container'
+        : node.isResidual
+          ? 'residual'
+          : node.group
+            ? 'group'
+            : call.opaque
+              ? 'opaque'
+              : system
+                ? 'system'
+                : 'module';
+      const name = node.group ? definition?.kind.split('.').at(-1) ?? 'Repeated modules' : callName(call);
+      const value = values[index];
+      const tensor = call.outputs[0] ?? call.inputs[0];
+      const group = node.group ?? groupMembers.get(node.id);
+      const diffKind =
+        diffNodeMap.get(node.id) ??
+        node.calls.map((c) => diffNodeMap.get(c.id)).find((k) => k !== undefined);
+      const staged = stagedNodeIds.has(node.id) || node.calls.some((c) => stagedNodeIds.has(c.id));
+      const shapeInfo = shapeResult?.nodeResults[node.id] ?? shapeResult?.nodeResults[call.id];
+      return {
+        id: node.id,
+        type,
+        position: node.position,
+        width: node.width,
+        height: node.height,
+        style: node.isContainer ? { width: node.width, height: node.height } : undefined,
+        parentId: node.parentId,
+        extent: node.parentId ? ('parent' as const) : undefined,
+        selected: node.id === selectedId,
+        ariaLabel: name,
+        data: {
+          name,
+          kind: node.group ? 'Repeated block' : definition?.kind ?? 'Unknown module',
+          family: node.group ? 'default' : moduleFamily(definition?.kind ?? ''),
+          shape: tensor && `${tensorShape(tensor)} ${tensor.dtype}`,
+          diffKind,
+          shapeStatus: shapeInfo?.status,
+          shapeMessage: shapeInfo?.message,
+          staged,
+          heat: value === undefined || !max ? undefined : Math.log1p(value) / Math.log1p(max),
+          metric:
+            overlay && value !== undefined ? Intl.NumberFormat('en', { notation: 'compact' }).format(value) : undefined,
+          badge: node.group
+            ? node.group.label
+            : group
+              ? '−'
+              : call.opaque
+                ? 'Opaque'
+                : system
+                  ? 'System'
+                  : undefined,
+          expanded: group && !node.group,
+          toggle: group && (() => toggle(group.id, call.id)),
+        },
+      };
+    });
+  }, [definitions, diffNodeMap, graph, layout, overlay, selectedId, shapeResult, stagedNodeIds, toggle, view.kind]);
+
+  const edges = useMemo<CanvasEdge[]>(
+    () =>
+      layout.edges.map((edge) => {
+        const edgeShape = shapeResult?.edgeResults[edge.id];
+        const diffKind = edgeShape?.status === 'mismatch' ? 'removed' : diffEdgeMap.get(edge.id);
+        const arrowColor =
+          diffKind === 'added'
+            ? '#34d399'
+            : diffKind === 'modified'
+              ? '#f59e0b'
+              : diffKind === 'removed'
+                ? '#f87171'
+                : theme === 'light'
+                  ? '#64748b'
+                  : '#64758b';
+        return {
+          id: edge.id,
+          source: edge.source,
+          target: edge.target,
+          targetHandle: edge.isSkip ? 'skip' : undefined,
+          type: 'routed',
+          data: {
+            ...edge,
+            diffKind,
+            shapeMismatch: edgeShape?.status === 'mismatch' ? (edgeShape.message ?? 'Incompatible tensor shapes') : undefined,
+            onAutoFix: edgeShape?.status === 'mismatch' ? () => onAutoFixEdge?.(edge.id, edgeShape.message ?? 'Shape mismatch') : undefined,
+          },
+          markerEnd: { type: MarkerType.ArrowClosed, color: arrowColor, width: 16, height: 16 },
+        };
+      }),
+    [diffEdgeMap, layout, shapeResult, theme],
+  );
+
+  const onSelectionChange = useCallback(
+    ({ nodes }: { nodes: CanvasNode[] }) => {
+      if (nodes.length === 1) select(nodes[0].id);
+    },
+    [select],
+  );
+
+  const handleConnect = useCallback(
+    (conn: Connection) => {
+      if (conn.source && conn.target) onConnectEdge?.(conn.source, conn.target);
+    },
+    [onConnectEdge],
+  );
+
+  return (
+    <div
+      className={`canvas-drop-zone${mode === 'edit' ? ' edit-active' : ''}`}
+      onDragOver={(e) => {
+        if (mode === 'edit') {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+        }
+      }}
+      onDrop={(e) => {
+        if (mode !== 'edit') return;
+        const raw = e.dataTransfer.getData('application/tensorloom-preset');
+        if (!raw) return;
+        e.preventDefault();
+        try {
+          onDropPreset?.(JSON.parse(raw) as PresetComponent);
+        } catch {
+          // ignore malformed drag payload
+        }
+      }}
+    >
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodeClick={(_event, node) => select(node.id)}
+        onSelectionChange={onSelectionChange}
+        onPaneClick={() => select()}
+        onConnect={handleConnect}
+        nodesDraggable={mode === 'edit'}
+        nodesConnectable={mode === 'edit'}
+        edgesFocusable={false}
+        fitView
+        fitViewOptions={{ padding: 0.22, maxZoom: 1.15 }}
+        deleteKeyCode={null}
+        minZoom={0.06}
+        maxZoom={2}
+        colorMode={theme}
+        aria-label="Model graph"
+      >
+        <Background
+          variant={BackgroundVariant.Dots}
+          gap={20}
+          size={1.25}
+          color={theme === 'light' ? '#cbd5e1' : '#2a3142'}
+        />
+        <Controls position="bottom-left" showInteractive={false} />
+        <FitViewOnLayout layout={layout} mode={mode} />
+      </ReactFlow>
+      {overlay && (
+        <div className="heat-legend" aria-label={`${metrics[overlay]} heatmap, low to high`}>
+          <span>{metrics[overlay]}</span>
+          <span>Low</span>
+          <i />
+          <span>High</span>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,16 @@
+version: 1
+env:
+  device: meta
+views:
+  - id: tiny_conv_net
+    kind: module_graph
+    nodes:
+      - id: model
+        target: model.py:TinyConvNet
+        init_kwargs:
+          channels: 4
+        dummy_inputs:
+          - shape: [1, 3, 8, 8]
+            dtype: float32
+    edges: []
+custom_components: []

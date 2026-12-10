@@ -1,0 +1,10 @@
+version: 1
+views:
+  - id: dynamic
+    kind: module_graph
+    nodes:
+      - id: model
+        target: model.py:OpaqueDynamicNet
+        dummy_inputs:
+          - {shape: [2, 8], dtype: float32}
+    edges: []

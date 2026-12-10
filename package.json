@@ -1,0 +1,13 @@
+{
+  "name": "tensorloom",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm test -w @tensorloom/protocol && npm test -w @tensorloom/shape && npm test -w @tensorloom/server && npm test -w @tensorloom/studio"
+  }
+}

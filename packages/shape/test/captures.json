@@ -1,0 +1,1077 @@
+[
+  {
+    "call_occurrences": [
+      {
+        "ast_hash": "00ab9dc34ec84241e7d7984da43adbac1b336460646d7ed39416bdaf7e093c38",
+        "id": "tiny_conv_net/model/conv#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              1,
+              3,
+              8,
+              8
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 1024,
+          "forward_flops": 13824
+        },
+        "module_definition_id": "tiny_conv_net/model/conv",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              1,
+              4,
+              8,
+              8
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 19,
+          "end_column": 35,
+          "end_line": 12,
+          "file": "model.py",
+          "line": 12,
+          "start_line": 12
+        }
+      },
+      {
+        "ast_hash": "c171d40998279f7690465bacc73eab8b3d9f7128c939a77f9142489eb7efb143",
+        "id": "tiny_conv_net/model/relu#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              1,
+              4,
+              8,
+              8
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 1024,
+          "forward_flops": 256
+        },
+        "module_definition_id": "tiny_conv_net/model/relu",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              1,
+              4,
+              8,
+              8
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 20,
+          "end_column": 39,
+          "end_line": 13,
+          "file": "model.py",
+          "line": 13,
+          "start_line": 13
+        }
+      },
+      {
+        "ast_hash": "fe1420caf43c85787cc4149e0f6a7193430256083237b3acb967e3f94550c6ce",
+        "id": "tiny_conv_net/model/relu#2",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              1,
+              4,
+              8,
+              8
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 1024,
+          "forward_flops": 256
+        },
+        "module_definition_id": "tiny_conv_net/model/relu",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              1,
+              4,
+              8,
+              8
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 25,
+          "end_column": 45,
+          "end_line": 14,
+          "file": "model.py",
+          "line": 14,
+          "start_line": 14
+        }
+      },
+      {
+        "ast_hash": "52e7bd8b2cb472d22baa8ef64be0bb855cf80dcadf0998a0dfbc70c4588d2b28",
+        "id": "tiny_conv_net/model/pool#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              1,
+              4,
+              8,
+              8
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 16,
+          "forward_flops": 256
+        },
+        "module_definition_id": "tiny_conv_net/model/pool",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              1,
+              4,
+              1,
+              1
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 15,
+          "end_column": 46,
+          "end_line": 14,
+          "file": "model.py",
+          "line": 14,
+          "start_line": 14
+        }
+      }
+    ],
+    "diagnostics": [],
+    "edges": [
+      {
+        "id": "tiny_conv_net/model/relu#1:args/0",
+        "source": {
+          "node_id": "tiny_conv_net/model/conv#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "tiny_conv_net/model/relu#1",
+          "port": "args/0"
+        }
+      },
+      {
+        "id": "tiny_conv_net/model/relu#2:args/0",
+        "source": {
+          "node_id": "tiny_conv_net/model/relu#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "tiny_conv_net/model/relu#2",
+          "port": "args/0"
+        }
+      },
+      {
+        "id": "tiny_conv_net/model/pool#1:args/0",
+        "source": {
+          "node_id": "tiny_conv_net/model/relu#2",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "tiny_conv_net/model/pool#1",
+          "port": "args/0"
+        }
+      }
+    ],
+    "folding_groups": [],
+    "ir_hash": "863bb4dc14b032503b1da0f30f6b14148334317f8732259858bb2d8ff6ac8446",
+    "metrics": {
+      "activation_bytes": 3088,
+      "forward_flops": 14592,
+      "parameter_count": 112
+    },
+    "metrics_coverage": {
+      "activation_bytes": "exact",
+      "dataflow": "partial",
+      "forward_flops": "exact",
+      "parameter_count": "complete",
+      "shapes": "complete"
+    },
+    "module_definitions": [
+      {
+        "ast_hash": "1ce86ec64237b36a647f4a667d0d6de7e8b98556a2877be267918a12cefb3d24",
+        "id": "tiny_conv_net/model/conv",
+        "kind": "Conv2d",
+        "parameter_count": 112,
+        "parameter_shapes": {
+          "bias": [
+            4
+          ],
+          "weight": [
+            4,
+            3,
+            3,
+            3
+          ]
+        },
+        "source_anchor": {
+          "column": 0,
+          "end_column": 64,
+          "end_line": 553,
+          "file": "torch/nn/modules/conv.py",
+          "line": 378,
+          "start_line": 378
+        },
+        "structural_hash": "528edf4152636039516411e47011e75bea7a3b49baea0a625c1e50b71f34e204",
+        "target": "torch.nn.modules.conv:Conv2d"
+      },
+      {
+        "ast_hash": "c214d9378327968d5d123d3c4239ad8dc7e144d2e71e43ed42da30f5637f6181",
+        "id": "tiny_conv_net/model/relu",
+        "kind": "ReLU",
+        "parameter_count": 0,
+        "parameter_shapes": {},
+        "source_anchor": {
+          "column": 0,
+          "end_column": 26,
+          "end_line": 150,
+          "file": "torch/nn/modules/activation.py",
+          "line": 104,
+          "start_line": 104
+        },
+        "structural_hash": "a33ddceb01d3b08ccb7280f64fa1ff145415690cba22098a675c45eb231c12f0",
+        "target": "torch.nn.modules.activation:ReLU"
+      },
+      {
+        "ast_hash": "ce521c6d1d9d61f16cd221e7ebf4a573a0c1dd1fb10c60a32493597eff76cf54",
+        "id": "tiny_conv_net/model/pool",
+        "kind": "AdaptiveAvgPool2d",
+        "parameter_count": 0,
+        "parameter_shapes": {},
+        "source_anchor": {
+          "column": 0,
+          "end_column": 61,
+          "end_line": 1510,
+          "file": "torch/nn/modules/pooling.py",
+          "line": 1473,
+          "start_line": 1473
+        },
+        "structural_hash": "635b3e53c0f3830a3c3d9092488835ca56e10b91fca9c092d47646e287de3f25",
+        "target": "torch.nn.modules.pooling:AdaptiveAvgPool2d"
+      }
+    ],
+    "runtime_fingerprint": {
+      "capture_backend": "FakeTensorMode/meta",
+      "python": "3.12.16",
+      "torch": "2.11.0+cu126"
+    },
+    "schema_version": 1,
+    "views": [
+      {
+        "call_occurrence_ids": [
+          "tiny_conv_net/model/conv#1",
+          "tiny_conv_net/model/relu#1",
+          "tiny_conv_net/model/relu#2",
+          "tiny_conv_net/model/pool#1"
+        ],
+        "id": "tiny_conv_net",
+        "kind": "module_graph"
+      }
+    ]
+  },
+  {
+    "call_occurrences": [
+      {
+        "ast_hash": "46655a7ed6faf507f7d345f46e8c630a81bed8336df4339d1e406c364d55014a",
+        "id": "transformer/model/embedding#1",
+        "inputs": [
+          {
+            "dtype": "int64",
+            "port": "args/0",
+            "shape": [
+              2,
+              8
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 2048,
+          "forward_flops": 0
+        },
+        "module_definition_id": "transformer/model/embedding",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 12,
+          "end_column": 34,
+          "end_line": 28,
+          "file": "model.py",
+          "line": 28,
+          "start_line": 28
+        }
+      },
+      {
+        "ast_hash": "e399e4d43c2a02291b31aadf3128a9aa40c627bae55788504417289bceefc154",
+        "id": "transformer/model/blocks.0.attention_norm#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 2048,
+          "forward_flops": 3632
+        },
+        "module_definition_id": "transformer/model/blocks.0.attention_norm",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 21,
+          "end_column": 43,
+          "end_line": 13,
+          "file": "model.py",
+          "line": 13,
+          "start_line": 13
+        }
+      },
+      {
+        "ast_hash": "bf9b8ee1fe636341d274323f1e3c2f6846ba79edd81761f99b50c07fa856c811",
+        "id": "transformer/model/blocks.0.attention#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          },
+          {
+            "dtype": "float32",
+            "port": "args/1",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          },
+          {
+            "dtype": "float32",
+            "port": "args/2",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 2048,
+          "forward_flops": 149504
+        },
+        "module_definition_id": "transformer/model/blocks.0.attention",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output/0",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 22,
+          "end_column": 92,
+          "end_line": 14,
+          "file": "model.py",
+          "line": 14,
+          "start_line": 14
+        }
+      },
+      {
+        "ast_hash": "c81886154826a31064a10b50f4e8dd6e52221c697b07353eb54bc1617495ee8d",
+        "id": "transformer/model/blocks.0.mlp_norm#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 2048,
+          "forward_flops": 3632
+        },
+        "module_definition_id": "transformer/model/blocks.0.mlp_norm",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 28,
+          "end_column": 44,
+          "end_line": 16,
+          "file": "model.py",
+          "line": 16,
+          "start_line": 16
+        }
+      },
+      {
+        "ast_hash": "6e842480871113332ffba7880109a268f4c1e2ebd2cc15cf319bc38c1e06b7ad",
+        "id": "transformer/model/blocks.0.mlp.0#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 8192,
+          "forward_flops": 131072
+        },
+        "module_definition_id": "transformer/model/blocks.0.mlp.0",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              2,
+              8,
+              128
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 19,
+          "end_column": 45,
+          "end_line": 16,
+          "file": "model.py",
+          "line": 16,
+          "start_line": 16
+        }
+      },
+      {
+        "ast_hash": "6e842480871113332ffba7880109a268f4c1e2ebd2cc15cf319bc38c1e06b7ad",
+        "id": "transformer/model/blocks.0.mlp.1#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              2,
+              8,
+              128
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 8192,
+          "forward_flops": 16384
+        },
+        "module_definition_id": "transformer/model/blocks.0.mlp.1",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              2,
+              8,
+              128
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 19,
+          "end_column": 45,
+          "end_line": 16,
+          "file": "model.py",
+          "line": 16,
+          "start_line": 16
+        }
+      },
+      {
+        "ast_hash": "6e842480871113332ffba7880109a268f4c1e2ebd2cc15cf319bc38c1e06b7ad",
+        "id": "transformer/model/blocks.0.mlp.2#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              2,
+              8,
+              128
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 2048,
+          "forward_flops": 131072
+        },
+        "module_definition_id": "transformer/model/blocks.0.mlp.2",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 19,
+          "end_column": 45,
+          "end_line": 16,
+          "file": "model.py",
+          "line": 16,
+          "start_line": 16
+        }
+      },
+      {
+        "ast_hash": "6e842480871113332ffba7880109a268f4c1e2ebd2cc15cf319bc38c1e06b7ad",
+        "id": "transformer/model/blocks.0.mlp#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "module_definition_id": "transformer/model/blocks.0.mlp",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 19,
+          "end_column": 45,
+          "end_line": 16,
+          "file": "model.py",
+          "line": 16,
+          "start_line": 16
+        }
+      },
+      {
+        "ast_hash": "c217620f1b0a4d85185eacfca6ed8c1442f4979eefa3620ea01024ce87623843",
+        "id": "transformer/model/blocks.0#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "module_definition_id": "transformer/model/blocks.0",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 16,
+          "end_column": 24,
+          "end_line": 30,
+          "file": "model.py",
+          "line": 30,
+          "start_line": 30
+        }
+      },
+      {
+        "ast_hash": "e399e4d43c2a02291b31aadf3128a9aa40c627bae55788504417289bceefc154",
+        "id": "transformer/model/blocks.1.attention_norm#1",
+        "inputs": [
+          {
+            "dtype": "float32",
+            "port": "args/0",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "metrics": {
+          "activation_bytes": 2048,
+          "forward_flops": 3632
+        },
+        "module_definition_id": "transformer/model/blocks.1.attention_norm",
+        "outputs": [
+          {
+            "dtype": "float32",
+            "port": "output",
+            "shape": [
+              2,
+              8,
+              32
+            ]
+          }
+        ],
+        "source_anchor": {
+          "column": 21,
+          "end_column": 43,
+          "end_line": 13,
+          "file": "model.py",
+          "line": 13,
+          "start_line": 13
+        }
+      }
+    ],
+    "diagnostics": [],
+    "edges": [
+      {
+        "id": "transformer/model/blocks.0.attention_norm#1:args/0",
+        "source": {
+          "node_id": "transformer/model/embedding#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "transformer/model/blocks.0.attention_norm#1",
+          "port": "args/0"
+        }
+      },
+      {
+        "id": "transformer/model/blocks.0.attention#1:args/0",
+        "source": {
+          "node_id": "transformer/model/blocks.0.attention_norm#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "transformer/model/blocks.0.attention#1",
+          "port": "args/0"
+        }
+      },
+      {
+        "id": "transformer/model/blocks.0.attention#1:args/1",
+        "source": {
+          "node_id": "transformer/model/blocks.0.attention_norm#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "transformer/model/blocks.0.attention#1",
+          "port": "args/1"
+        }
+      },
+      {
+        "id": "transformer/model/blocks.0.attention#1:args/2",
+        "source": {
+          "node_id": "transformer/model/blocks.0.attention_norm#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "transformer/model/blocks.0.attention#1",
+          "port": "args/2"
+        }
+      },
+      {
+        "id": "transformer/model/blocks.0.mlp.0#1:args/0",
+        "source": {
+          "node_id": "transformer/model/blocks.0.mlp_norm#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "transformer/model/blocks.0.mlp.0#1",
+          "port": "args/0"
+        }
+      },
+      {
+        "id": "transformer/model/blocks.0.mlp.1#1:args/0",
+        "source": {
+          "node_id": "transformer/model/blocks.0.mlp.0#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "transformer/model/blocks.0.mlp.1#1",
+          "port": "args/0"
+        }
+      },
+      {
+        "id": "transformer/model/blocks.0.mlp.2#1:args/0",
+        "source": {
+          "node_id": "transformer/model/blocks.0.mlp.1#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "transformer/model/blocks.0.mlp.2#1",
+          "port": "args/0"
+        }
+      },
+      {
+        "id": "transformer/model/blocks.0.mlp#1:args/0",
+        "source": {
+          "node_id": "transformer/model/blocks.0.mlp_norm#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "transformer/model/blocks.0.mlp#1",
+          "port": "args/0"
+        }
+      },
+      {
+        "id": "transformer/model/blocks.0#1:args/0",
+        "source": {
+          "node_id": "transformer/model/embedding#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "transformer/model/blocks.0#1",
+          "port": "args/0"
+        }
+      },
+      {
+        "id": "transformer/model/blocks.1.attention_norm#1:args/0",
+        "source": {
+          "node_id": "transformer/model/blocks.0#1",
+          "port": "output"
+        },
+        "target": {
+          "node_id": "transformer/model/blocks.1.attention_norm#1",
+          "port": "args/0"
+        }
+      }
+    ],
+    "folding_groups": [],
+    "ir_hash": "f0c0bf65c4c1d197f748e4ec6ba02f9b6254598d2019947d7862f0bb6fb20e31",
+    "metrics": {
+      "activation_bytes": 104448,
+      "forward_flops": 1805696,
+      "parameter_count": 52864
+    },
+    "metrics_coverage": {
+      "activation_bytes": "partial",
+      "dataflow": "partial",
+      "forward_flops": "partial",
+      "parameter_count": "complete",
+      "shapes": "complete"
+    },
+    "module_definitions": [
+      {
+        "ast_hash": "c677b0d719dc1208ed814806733d5ea9370f66bcba00ba3c1c58a50dd0b540d8",
+        "id": "transformer/model/embedding",
+        "kind": "Embedding",
+        "parameter_count": 2048,
+        "parameter_shapes": {
+          "weight": [
+            64,
+            32
+          ]
+        },
+        "source_anchor": {
+          "column": 0,
+          "end_column": 24,
+          "end_line": 264,
+          "file": "torch/nn/modules/sparse.py",
+          "line": 14,
+          "start_line": 14
+        },
+        "structural_hash": "a677455dec96f75aeb50266c6dc04f70aa8ca33782e8f8dcbce3030bca58fc9f",
+        "target": "torch.nn.modules.sparse:Embedding"
+      },
+      {
+        "ast_hash": "0f79328ba87bc6144c7b814bea15b45d8545c2f24f170a9ef6e20b40ee805caa",
+        "id": "transformer/model/blocks.0",
+        "kind": "TransformerBlock",
+        "parameter_count": 0,
+        "parameter_shapes": {},
+        "source_anchor": {
+          "column": 0,
+          "end_column": 45,
+          "end_line": 16,
+          "file": "model.py",
+          "line": 4,
+          "start_line": 4
+        },
+        "structural_hash": "14b5722bc57b7859f7d2286f285507573437e4e0416abab10950a57c407eca0b",
+        "target": "model.py:TransformerBlock"
+      },
+      {
+        "ast_hash": "4f3ff016f1cdd455f2c8260c5f9d59adb644c845508336dcc4d2e69deb7b2a45",
+        "id": "transformer/model/blocks.0.attention_norm",
+        "kind": "LayerNorm",
+        "parameter_count": 64,
+        "parameter_shapes": {
+          "bias": [
+            32
+          ],
+          "weight": [
+            32
+          ]
+        },
+        "source_anchor": {
+          "column": 0,
+          "end_column": 9,
+          "end_line": 237,
+          "file": "torch/nn/modules/normalization.py",
+          "line": 106,
+          "start_line": 106
+        },
+        "structural_hash": "d698547dd3afdc8ca085f73bece5e43dd04237bae018c03b353e3fc873c4d055",
+        "target": "torch.nn.modules.normalization:LayerNorm"
+      },
+      {
+        "ast_hash": "c26e9686637c0f0324699713191269626b43dc3b676de388c724f4b88ef1c456",
+        "id": "transformer/model/blocks.0.attention",
+        "kind": "MultiheadAttention",
+        "parameter_count": 3168,
+        "parameter_shapes": {
+          "in_proj_bias": [
+            96
+          ],
+          "in_proj_weight": [
+            96,
+            32
+          ]
+        },
+        "source_anchor": {
+          "column": 0,
+          "end_column": 37,
+          "end_line": 1566,
+          "file": "torch/nn/modules/activation.py",
+          "line": 1089,
+          "start_line": 1089
+        },
+        "structural_hash": "715b4ec765ae519d98c7c3f21479a9b4345d12a5fb290046e638b6adf4dda16f",
+        "target": "torch.nn.modules.activation:MultiheadAttention"
+      },
+      {
+        "ast_hash": "4f3ff016f1cdd455f2c8260c5f9d59adb644c845508336dcc4d2e69deb7b2a45",
+        "id": "transformer/model/blocks.0.mlp_norm",
+        "kind": "LayerNorm",
+        "parameter_count": 64,
+        "parameter_shapes": {
+          "bias": [
+            32
+          ],
+          "weight": [
+            32
+          ]
+        },
+        "source_anchor": {
+          "column": 0,
+          "end_column": 9,
+          "end_line": 237,
+          "file": "torch/nn/modules/normalization.py",
+          "line": 106,
+          "start_line": 106
+        },
+        "structural_hash": "d698547dd3afdc8ca085f73bece5e43dd04237bae018c03b353e3fc873c4d055",
+        "target": "torch.nn.modules.normalization:LayerNorm"
+      },
+      {
+        "ast_hash": "2218f49f731e8031dbbd1f235e193b256d115722ffe0a34df09fc9350241e91e",
+        "id": "transformer/model/blocks.0.mlp",
+        "kind": "Sequential",
+        "parameter_count": 0,
+        "parameter_shapes": {},
+        "source_anchor": {
+          "column": 0,
+          "end_column": 19,
+          "end_line": 332,
+          "file": "torch/nn/modules/container.py",
+          "line": 59,
+          "start_line": 59
+        },
+        "structural_hash": "15e5adab901fcca485102c5f7bae7398ead7ffc3981c4362e8c71468cbd8536c",
+        "target": "torch.nn.modules.container:Sequential"
+      },
+      {
+        "ast_hash": "0fa082614cdb1e8327e872c78e85884bbf5662349044e37f88579aff15caf8cb",
+        "id": "transformer/model/blocks.0.mlp.0",
+        "kind": "Linear",
+        "parameter_count": 4224,
+        "parameter_shapes": {
+          "bias": [
+            128
+          ],
+          "weight": [
+            128,
+            32
+          ]
+        },
+        "source_anchor": {
+          "column": 0,
+          "end_column": 112,
+          "end_line": 140,
+          "file": "torch/nn/modules/linear.py",
+          "line": 53,
+          "start_line": 53
+        },
+        "structural_hash": "5ba985c52cd0c6f50c25d8cb57bc134910e421eb180437331fa761d131b33ccf",
+        "target": "torch.nn.modules.linear:Linear"
+      },
+      {
+        "ast_hash": "b3c2696044ac290194db9f8f6b55dc1de2214323bed642bcbf658d5f89fa5257",
+        "id": "transformer/model/blocks.0.mlp.1",
+        "kind": "GELU",
+        "parameter_count": 0,
+        "parameter_shapes": {},
+        "source_anchor": {
+          "column": 0,
+          "end_column": 54,
+          "end_line": 822,
+          "file": "torch/nn/modules/activation.py",
+          "line": 777,
+          "start_line": 777
+        },
+        "structural_hash": "0c753a8ebf0ea2e3c528fb173e1fbcd15bd2d178e328883b4e3763d38dbe26ab",
+        "target": "torch.nn.modules.activation:GELU"
+      },
+      {
+        "ast_hash": "0fa082614cdb1e8327e872c78e85884bbf5662349044e37f88579aff15caf8cb",
+        "id": "transformer/model/blocks.0.mlp.2",
+        "kind": "Linear",
+        "parameter_count": 4128,
+        "parameter_shapes": {
+          "bias": [
+            32
+          ],
+          "weight": [
+            32,
+            128
+          ]
+        },
+        "source_anchor": {
+          "column": 0,
+          "end_column": 112,
+          "end_line": 140,
+          "file": "torch/nn/modules/linear.py",
+          "line": 53,
+          "start_line": 53
+        },
+        "structural_hash": "019572cb70f9e9279be5b93e24afd1c62d8147df143ae36262b32109ef3892d5",
+        "target": "torch.nn.modules.linear:Linear"
+      },
+      {
+        "ast_hash": "4f3ff016f1cdd455f2c8260c5f9d59adb644c845508336dcc4d2e69deb7b2a45",
+        "id": "transformer/model/blocks.1.attention_norm",
+        "kind": "LayerNorm",
+        "parameter_count": 64,
+        "parameter_shapes": {
+          "bias": [
+            32
+          ],
+          "weight": [
+            32
+          ]
+        },
+        "source_anchor": {
+          "column": 0,
+          "end_column": 9,
+          "end_line": 237,
+          "file": "torch/nn/modules/normalization.py",
+          "line": 106,
+          "start_line": 106
+        },
+        "structural_hash": "d698547dd3afdc8ca085f73bece5e43dd04237bae018c03b353e3fc873c4d055",
+        "target": "torch.nn.modules.normalization:LayerNorm"
+      }
+    ],
+    "runtime_fingerprint": {
+      "capture_backend": "FakeTensorMode/meta",
+      "python": "3.12.16",
+      "torch": "2.11.0+cu126"
+    },
+    "schema_version": 1,
+    "views": [
+      {
+        "call_occurrence_ids": [
+          "transformer/model/embedding#1",
+          "transformer/model/blocks.0.attention_norm#1",
+          "transformer/model/blocks.0.attention#1",
+          "transformer/model/blocks.0.mlp_norm#1",
+          "transformer/model/blocks.0.mlp.0#1",
+          "transformer/model/blocks.0.mlp.1#1",
+          "transformer/model/blocks.0.mlp.2#1",
+          "transformer/model/blocks.0.mlp#1",
+          "transformer/model/blocks.0#1",
+          "transformer/model/blocks.1.attention_norm#1"
+        ],
+        "id": "transformer",
+        "kind": "module_graph"
+      }
+    ]
+  }
+]

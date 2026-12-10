@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tensorloom.dev/schemas/patch-intent.schema.json",
+  "title": "GraphPatchIntent",
+  "type": "object",
+  "properties": {
+    "intent_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_revision": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}(?![\\s\\S])"
+    },
+    "mode": {
+      "enum": [
+        "edit_existing",
+        "scaffold_from_scratch"
+      ]
+    },
+    "staging_ops": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/addNode"
+          },
+          {
+            "$ref": "#/$defs/removeNode"
+          },
+          {
+            "$ref": "#/$defs/setInitKwarg"
+          },
+          {
+            "$ref": "#/$defs/connect"
+          },
+          {
+            "$ref": "#/$defs/disconnect"
+          }
+        ]
+      },
+      "minItems": 1
+    },
+    "frontend_shape_warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "node_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "verify_with": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "analyze_model",
+          "diff_graphs"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "intent_id",
+    "base_revision",
+    "source_digest",
+    "mode",
+    "staging_ops",
+    "frontend_shape_warnings",
+    "verify_with"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "addNode": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "add_node"
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "init_kwargs": {
+          "type": "object",
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "op",
+        "node_id",
+        "target",
+        "init_kwargs"
+      ],
+      "additionalProperties": false
+    },
+    "removeNode": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "remove_node"
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "op",
+        "node_id"
+      ],
+      "additionalProperties": false
+    },
+    "setInitKwarg": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "set_init_kwarg"
+        },
+        "node_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {}
+      },
+      "required": [
+        "op",
+        "node_id",
+        "key",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "connect": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "connect"
+        },
+        "edge": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "node_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "port": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "node_id",
+                "port"
+              ],
+              "additionalProperties": false
+            },
+            "target": {
+              "type": "object",
+              "properties": {
+                "node_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "port": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "node_id",
+                "port"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "source",
+            "target"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "op",
+        "edge"
+      ],
+      "additionalProperties": false
+    },
+    "disconnect": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "const": "disconnect"
+        },
+        "edge_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "op",
+        "edge_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

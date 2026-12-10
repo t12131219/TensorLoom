@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "tensorloom": {
+      "command": "node",
+      "args": ["/home/fzg/Projects/VisualProgram/apps/server/dist/mcp/index.js"],
+      "env": {
+        "TENSORLOOM_PYTHON": "/home/fzg/miniconda3/envs/model/bin/python",
+        "TENSORLOOM_STUDIO_URL": "http://localhost:5173",
+        "TENSORLOOM_AGENT_CMD": "node /home/fzg/Projects/VisualProgram/scripts/codex-autofix-adapter.mjs"
+      }
+    }
+  }
+}

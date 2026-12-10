@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { GraphIR } from '@tensorloom/protocol';
-import { getWidget, listWidgets, matchWidgetForKind } from '@tensorloom/widgets';
+import { DeclarativeWidget, getWidget, listWidgets, matchWidgetForKind, type DeclarativeWidgetSchema } from '@tensorloom/widgets';
 import { api, type SourceExcerpt, type StagingOp } from '../api.js';
 import type { LayoutNode } from '../layout/elkLayout.js';
 import { callName, metrics, nodeMetric, tensorShape, type Metric } from './model.js';
@@ -189,6 +189,7 @@ export function Inspector({
   expand,
   onStageOp,
   onEnterEdit,
+  onDrillInto,
   onAskAgent,
 }: {
   graph?: GraphIR;
@@ -199,6 +200,7 @@ export function Inspector({
   expand: (groupId: string, memberId: string) => void;
   onStageOp: (op: StagingOp) => void;
   onEnterEdit: () => void;
+  onDrillInto?: (nodeId: string) => void;
   onAskAgent: () => void;
 }) {
   const definitions = new Map(graph?.module_definitions.map((definition) => [definition.id, definition]) ?? []);
@@ -221,6 +223,19 @@ export function Inspector({
     : autoWidget;
   const ActiveWidgetComponent = activeWidget?.component;
   const noopStage = () => {};
+
+  const autoDeclarativeSchema: DeclarativeWidgetSchema | undefined =
+    !autoWidget && definition && Object.keys(definition.init_kwargs ?? {}).length > 0
+      ? {
+          title: `${definition.kind} (Declarative)`,
+          description: `Auto-generated from ${definition.kind}.__init__`,
+          fields: Object.entries(definition.init_kwargs ?? {}).map(([key, val]) => ({
+            key,
+            label: key,
+            type: typeof val === 'boolean' ? 'boolean' : typeof val === 'number' ? 'number' : 'string',
+          })),
+        }
+      : undefined;
 
   return (
     <aside className="inspector" aria-label="Node inspector">
@@ -246,6 +261,11 @@ export function Inspector({
                   Expand
                 </button>
               )}
+              {node.canDrill && onDrillInto && (
+                <button type="button" className="vw-tiny-btn vw-edit-cta" onClick={() => onDrillInto(call.id)}>
+                  ⤵ Dive In
+                </button>
+              )}
               {call.opaque && <span className="opaque-label">Opaque</span>}
             </div>
             <dl>
@@ -265,6 +285,31 @@ export function Inspector({
               )}
             </dl>
           </section>
+
+          {!ActiveWidgetComponent && autoDeclarativeSchema && (
+            <section className={`visual-widget-section${!isEdit ? ' vw-readonly' : ''}`}>
+              <h3>
+                <span>
+                  {autoDeclarativeSchema.title}
+                  {!isEdit && <em className="vw-ro-badge">Read-only</em>}
+                </span>
+                {!isEdit && (
+                  <button type="button" className="vw-tiny-btn vw-edit-cta" onClick={onEnterEdit}>
+                    ✎ Edit
+                  </button>
+                )}
+              </h3>
+              <DeclarativeWidget
+                nodeId={call.id}
+                moduleKind={definition?.kind ?? ''}
+                inputShape={call.inputs[0]?.shape ?? []}
+                params={definition?.init_kwargs ?? {}}
+                schema={autoDeclarativeSchema}
+                readOnly={!isEdit}
+                onStageOp={isEdit ? onStageOp : noopStage}
+              />
+            </section>
+          )}
 
           {ActiveWidgetComponent && activeWidget && (
             <section className={`visual-widget-section${!isEdit ? ' vw-readonly' : ''}`}>

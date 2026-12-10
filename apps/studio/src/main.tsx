@@ -15,7 +15,8 @@ import './studio.css';
 
 function Studio() {
   const state = useStudio();
-  const { load, snapshot, candidate, viewId, expandedGroups, mode, theme, stagedOps } = state;
+  const { load, snapshot, candidate, viewId, drillStack, expandedGroups, mode, theme, stagedOps } = state;
+  const drillNodeId = drillStack.at(-1);
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
   const [fixtureId, setFixtureId] = useState('');
   const [customPath, setCustomPath] = useState('');
@@ -45,7 +46,7 @@ function Studio() {
       return undefined;
     }
   }, [graph, stagedOps, viewId]);
-  const input = useMemo(() => ({ graph, viewId, expandedGroups }), [graph, viewId, expandedGroups]);
+  const input = useMemo(() => ({ graph, viewId, expandedGroups, drillNodeId }), [graph, viewId, expandedGroups, drillNodeId]);
   const [result, setResult] = useState<{ input: typeof input; layout?: Layout; error?: string }>();
   const layout = result?.input === input ? result.layout : undefined;
   const layoutError = result?.input === input ? result.error : undefined;
@@ -407,9 +408,25 @@ function Studio() {
         <section className="graph-pane" aria-label="Graph workspace">
           <header className="pane-header">
             <h2>{candidate && mode === 'preview' ? 'Visual Diff View' : 'Model graph'}</h2>
-            <span title={snapshot?.manifestPath} className="graph-path">
-              {snapshot?.manifestPath.split('/').slice(-2).join('/')}
-            </span>
+            {drillStack.length > 0 ? (
+              <div className="drill-crumbs mono">
+                <button type="button" className="vw-tiny-btn" onClick={() => state.drillUpTo(-1)}>
+                  ← Root
+                </button>
+                {drillStack.map((id, idx) => (
+                  <span key={id}>
+                    {' › '}
+                    <button type="button" className="text-btn" onClick={() => state.drillUpTo(idx)}>
+                      {id.split('/').at(-1)?.replace(/#\d+$/, '')}
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <span title={snapshot?.manifestPath} className="graph-path">
+                {snapshot?.manifestPath.split('/').slice(-2).join('/')}
+              </span>
+            )}
             {layout && (
               <span className="graph-count">
                 {layout.nodes.length} nodes · {layout.edges.length} edges
@@ -458,6 +475,7 @@ function Studio() {
                 onDropPreset={handleStagePreset}
                 onConnectEdge={handleConnectEdge}
                 onAutoFixEdge={handleAutoFixEdge}
+                onDrillInto={state.drillInto}
               />
             ) : (
               <p className="canvas-empty">
@@ -540,6 +558,7 @@ function Studio() {
             expand={state.toggleGroup}
             onStageOp={state.stageOp}
             onEnterEdit={() => state.setMode('edit')}
+            onDrillInto={state.drillInto}
             onAskAgent={handleAskAgent}
           />
         )}

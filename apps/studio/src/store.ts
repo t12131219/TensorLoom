@@ -41,6 +41,7 @@ type StudioState = {
   candidate?: CandidateRevision;
   components?: ComponentCatalog;
   viewId: string;
+  drillStack: string[];
   selectedId?: string;
   expandedGroups: Set<string>;
   overlay: Metric | '';
@@ -56,6 +57,8 @@ type StudioState = {
   loadSessionById: (sessionId: string) => Promise<void>;
   saveViewOverlay: () => Promise<void>;
   selectView: (viewId: string) => void;
+  drillInto: (nodeId: string) => void;
+  drillUpTo: (index: number) => void;
   selectNode: (selectedId?: string) => void;
   setOverlay: (overlay: Metric | '') => void;
   toggleGroup: (groupId: string, memberId: string) => void;
@@ -76,6 +79,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   theme: startTheme,
   mode: 'preview',
   viewId: '',
+  drillStack: [],
   expandedGroups: new Set(),
   overlay: '',
   stagedOps: [],
@@ -126,6 +130,7 @@ export const useStudio = create<StudioState>((set, get) => ({
         snapshot,
         components,
         viewId: view.id,
+        drillStack: [],
         selectedId: view.call_occurrence_ids[0],
         expandedGroups: new Set(),
         stagedOps: draftOps,
@@ -175,6 +180,7 @@ export const useStudio = create<StudioState>((set, get) => ({
         snapshot,
         components,
         viewId: view.id,
+        drillStack: [],
         selectedId: view.call_occurrence_ids[0],
         expandedGroups: new Set(),
         stagedOps: draftOps,
@@ -236,8 +242,21 @@ export const useStudio = create<StudioState>((set, get) => ({
   selectView: (viewId) =>
     set((state) => ({
       viewId,
+      drillStack: [],
       expandedGroups: new Set(),
       selectedId: state.snapshot?.graphIr.views.find((view) => view.id === viewId)?.call_occurrence_ids[0],
+    })),
+
+  drillInto: (nodeId) =>
+    set((state) => ({
+      drillStack: [...state.drillStack, nodeId],
+      selectedId: undefined,
+    })),
+
+  drillUpTo: (index) =>
+    set((state) => ({
+      drillStack: index < 0 ? [] : state.drillStack.slice(0, index + 1),
+      selectedId: undefined,
     })),
 
   selectNode: (selectedId) => set((state) => (state.selectedId === selectedId ? state : { selectedId })),

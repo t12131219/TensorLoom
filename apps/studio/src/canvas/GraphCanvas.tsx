@@ -251,6 +251,7 @@ export function GraphCanvas({
   onDropPreset,
   onConnectEdge,
   onAutoFixEdge,
+  onDrillInto,
 }: {
   graph: GraphIR;
   view: GraphIR['views'][number];
@@ -267,6 +268,7 @@ export function GraphCanvas({
   onDropPreset?: (preset: PresetComponent) => void;
   onConnectEdge?: (sourceId: string, targetId: string) => void;
   onAutoFixEdge?: (edgeId: string, message: string) => void;
+  onDrillInto?: (nodeId: string) => void;
 }) {
   const definitions = useMemo(() => new Map(graph.module_definitions.map((def) => [def.id, def])), [graph]);
 
@@ -445,6 +447,10 @@ export function GraphCanvas({
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onNodeClick={(_event, node) => select(node.id)}
+        onNodeDoubleClick={(_event, node) => {
+          const found = layout.nodes.find((n) => n.id === node.id);
+          if (found?.canDrill) onDrillInto?.(found.calls[0].id);
+        }}
         onSelectionChange={onSelectionChange}
         onPaneClick={() => select()}
         onConnect={handleConnect}

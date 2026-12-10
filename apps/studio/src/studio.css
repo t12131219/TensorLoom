@@ -1364,3 +1364,14 @@ dd { margin: 0; }
   stroke-width: 1.65 !important;
   opacity: 0.88;
 }
+
+/* Multi-level Drill-Down Breadcrumbs */
+.drill-crumbs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  white-space: nowrap;
+}

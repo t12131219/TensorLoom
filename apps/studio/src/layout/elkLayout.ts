@@ -37,6 +37,7 @@ export type LayoutNode = {
   parentId?: string;
   isContainer?: boolean;
   isResidual?: boolean;
+  canDrill?: boolean;
 };
 
 export type LayoutEdge = {
@@ -77,7 +78,8 @@ export async function computeDeterministicLayout(
   {
     viewId = graph.views[0]?.id,
     expandedGroups = new Set<string>(),
-  }: { viewId?: string; expandedGroups?: ReadonlySet<string> } = {},
+    drillNodeId,
+  }: { viewId?: string; expandedGroups?: ReadonlySet<string>; drillNodeId?: string } = {},
 ) {
   const view = graph.views.find((item) => item.id === viewId);
   if (!view) throw new Error(`Unknown graph view ${viewId}`);
@@ -85,6 +87,64 @@ export async function computeDeterministicLayout(
   const defs = new Map(graph.module_definitions.map((d) => [d.id, d]));
   const calls = graph.call_occurrences.filter((call) => visible.has(call.id)).sort(byId);
   const byCallId = new Map(calls.map((call) => [call.id, call]));
+
+  // Multi-level submodule drill-down: show ONLY the direct children of `drillNodeId`!
+  if (drillNodeId) {
+    const drillCall = byCallId.get(drillNodeId);
+    if (drillCall) {
+      const directKids = calls
+        .filter((c) => isDirectChildDef(c.module_definition_id, drillCall.module_definition_id))
+        .sort(byId);
+      if (directKids.length > 0) {
+        const kidMapped = new Map<string, string | null>(calls.map(({ id }) => [id, null]));
+        const kidNodes: Omit<LayoutNode, 'position'>[] = directKids.map((child) => {
+          const kind = defs.get(child.module_definition_id)?.kind ?? '';
+          const isResidual = kind === 'ResidualAdd';
+          const hasGrandkids = calls.some((c) => isDirectChildDef(c.module_definition_id, child.module_definition_id));
+          kidMapped.set(child.id, child.id);
+          return {
+            id: child.id,
+            calls: [child],
+            isResidual,
+            canDrill: hasGrandkids,
+            width: isResidual ? 36 : 236,
+            height: isResidual ? 36 : 82,
+          };
+        });
+        for (const call of calls) {
+          if (kidMapped.get(call.id)) continue;
+          const owner = directKids.find((d) => isDescendantDef(call.module_definition_id, d.module_definition_id));
+          if (owner) kidMapped.set(call.id, owner.id);
+        }
+        const drillEdges: LayoutEdge[] = [];
+        const drillElkEdges: ElkExtendedEdge[] = [];
+        const seen = new Set<string>();
+        for (const edge of [...graph.edges].sort(byId)) {
+          const s = kidMapped.get(edge.source.node_id);
+          const t = kidMapped.get(edge.target.node_id);
+          if (!s || !t || s === t) continue;
+          const key = `${s}=>${t}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const tensor = byCallId.get(edge.source.node_id)?.outputs.find(({ port }) => port === edge.source.port);
+          const label = tensor && `[${tensor.shape.join(' × ')}] ${tensor.dtype}`;
+          drillEdges.push({ id: edge.id, source: s, target: t, label, routes: [] });
+          drillElkEdges.push({ id: edge.id, sources: [s], targets: [t] });
+        }
+        const drillRes = await elk.layout({
+          id: 'drill_root',
+          layoutOptions: rootOptions,
+          children: kidNodes.map(({ id, width, height }) => ({ id, width, height })),
+          edges: drillElkEdges,
+        });
+        const posMap = new Map(drillRes.children?.map(({ id, x = 0, y = 0 }) => [id, { x, y }]));
+        return {
+          nodes: kidNodes.map((n) => ({ ...n, position: posMap.get(n.id) ?? { x: 0, y: 0 } })),
+          edges: drillEdges,
+        };
+      }
+    }
+  }
   const mapped = new Map<string, string | null>(calls.map(({ id }) => [id, id]));
   const groups = groupsForView(graph, view);
 
@@ -120,11 +180,13 @@ export async function computeDeterministicLayout(
         for (const child of repDirectChildren) {
           const kind = defs.get(child.module_definition_id)?.kind ?? '';
           const isResidual = kind === 'ResidualAdd';
+          const canDrill = calls.some((c) => isDirectChildDef(c.module_definition_id, child.module_definition_id));
           containerChildren.push({
             id: child.id,
             calls: [child],
             parentId: group.id,
             isResidual,
+            canDrill,
             width: isResidual ? 36 : 236,
             height: isResidual ? 36 : 78,
           });

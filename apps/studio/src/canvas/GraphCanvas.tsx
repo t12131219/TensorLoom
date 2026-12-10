@@ -478,13 +478,6 @@ export function GraphCanvas({
     [diffEdgeMap, layout, shapeResult, theme],
   );
 
-  const onSelectionChange = useCallback(
-    ({ nodes }: { nodes: CanvasNode[] }) => {
-      if (nodes.length === 1) select(nodes[0].id);
-    },
-    [select],
-  );
-
   const handleConnect = useCallback(
     (conn: Connection) => {
       if (conn.source && conn.target) onConnectEdge?.(conn.source, conn.target);
@@ -518,12 +511,14 @@ export function GraphCanvas({
         edges={edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        onNodeClick={(_event, node) => select(node.id)}
+        onNodeClick={(_event, node) => {
+          if (node.data.isPortalContainer) return;
+          select(node.id);
+        }}
         onNodeDoubleClick={(_event, node) => {
           const found = layout.nodes.find((n) => n.id === node.id);
           if (found?.canDrill) onDrillInto?.(found.calls[0].id);
         }}
-        onSelectionChange={onSelectionChange}
         onPaneClick={() => select()}
         onConnect={handleConnect}
         nodesDraggable={mode === 'edit'}

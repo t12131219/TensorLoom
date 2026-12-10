@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Component, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@xyflow/react/dist/style.css';
 import { propagateGraphShapes } from '@tensorloom/shape';
@@ -15,7 +15,7 @@ import './studio.css';
 
 function Studio() {
   const state = useStudio();
-  const { load, snapshot, candidate, viewId, drillStack, expandedGroups, mode, theme, stagedOps } = state;
+  const { load, selectNode, snapshot, candidate, viewId, drillStack, expandedGroups, mode, theme, stagedOps } = state;
   const drillNodeId = drillStack.at(-1);
   const [fixtures, setFixtures] = useState<Fixture[]>([]);
   const [fixtureId, setFixtureId] = useState('');
@@ -104,17 +104,20 @@ function Studio() {
     };
   }, [input]);
 
-  const handleSelectNode = (id?: string) => {
-    state.selectNode(id);
-    if (id && subModuleViews.length > 0) {
-      const lower = id.toLowerCase();
-      const matched = subModuleViews.find((sv) => lower.includes(sv.id.toLowerCase()));
-      if (matched) {
-        setPortalViewId(matched.id);
-        setPortalOpen(true);
+  const handleSelectNode = useCallback(
+    (id?: string) => {
+      selectNode(id);
+      if (id && subModuleViews.length > 0) {
+        const lower = id.toLowerCase();
+        const matched = subModuleViews.find((sv) => lower.includes(sv.id.toLowerCase()));
+        if (matched) {
+          setPortalViewId(matched.id);
+          setPortalOpen(true);
+        }
       }
-    }
-  };
+    },
+    [selectNode, subModuleViews],
+  );
 
   useEffect(() => {
     const sid = snapshot?.sessionId;
@@ -615,4 +618,35 @@ function Studio() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<Studio />);
+class StudioErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
+  state: { error?: Error } = {};
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div style={{ padding: 32, color: '#f8fafc', background: '#0b0e14', minHeight: '100vh', fontFamily: 'system-ui, sans-serif' }}>
+          <h2 style={{ marginTop: 0, color: '#f87171' }}>TensorLoom Studio encountered an unexpected error</h2>
+          <pre style={{ padding: 16, background: '#111622', borderRadius: 8, overflow: 'auto', fontSize: 12 }}>
+            {this.state.error.message}
+          </pre>
+          <button
+            type="button"
+            onClick={() => this.setState({ error: undefined })}
+            style={{ marginTop: 12, padding: '8px 16px', borderRadius: 6, border: '1px solid #334155', background: '#1e293b', color: '#f8fafc', cursor: 'pointer' }}
+          >
+            Recover Workspace
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StudioErrorBoundary>
+    <Studio />
+  </StudioErrorBoundary>,
+);

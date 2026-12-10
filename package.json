@@ -7,6 +7,7 @@
     "apps/*"
   ],
   "scripts": {
+    "studio": "node scripts/dev-studio.mjs",
     "build": "npm run build --workspaces",
     "test": "npm test -w @tensorloom/protocol && npm test -w @tensorloom/shape && npm test -w @tensorloom/server && npm test -w @tensorloom/studio"
   }

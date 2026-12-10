@@ -6,7 +6,7 @@ const { test } = require('node:test');
 const { validator } = require('@tensorloom/protocol');
 
 const root = resolve(__dirname, '../../..');
-const fixtures = ['llama_gqa_moe', 'mini_transformer', 'opaque_dynamic_net', 'ppo_actor_critic', 'tiny_conv_net'];
+const fixtures = ['llama_gqa_moe', 'mini_transformer', 'nanogpt_real', 'opaque_dynamic_net', 'ppo_actor_critic', 'tiny_conv_net'];
 const validateGraph = validator('graph-ir');
 
 async function createSession(url, manifestPath) {

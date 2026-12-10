@@ -89,8 +89,27 @@ export type StaleOverlayEntry = {
 };
 
 export type OverlayResponse = {
-  overlay: Record<string, unknown> | null;
+  overlay: {
+    schema_version?: number;
+    positions?: Record<string, { x: number; y: number }>;
+    semantic_groups?: Array<{ id: string; label: string; members: Array<{ node_id: string; ast_hash: string }> }>;
+    widget_bindings?: Record<string, { widget_id: string; ast_hash: string; schema?: unknown }>;
+  } | null;
   staleEntries: StaleOverlayEntry[];
+};
+
+export type ModuleProfile = {
+  forward_ms: number;
+  memory_mb: number;
+  grad_norm: number | null;
+};
+
+export type ProfileResult = {
+  device: string;
+  torch_version: string;
+  total_forward_ms: number;
+  peak_memory_mb: number;
+  modules: Record<string, ModuleProfile>;
 };
 
 export type Fixture = { id: string; manifestPath: string };

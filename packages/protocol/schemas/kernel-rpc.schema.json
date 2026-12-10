@@ -23,6 +23,9 @@
           "$ref": "#/$defs/analyzeModel"
         },
         {
+          "$ref": "#/$defs/profileModel"
+        },
+        {
           "$ref": "#/$defs/diffGraphs"
         }
       ]
@@ -144,6 +147,73 @@
       ],
       "additionalProperties": false
     },
+    "profileModel": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": {
+          "anyOf": [
+            { "type": "string" },
+            { "type": "number" },
+            { "type": "null" }
+          ]
+        },
+        "method": { "const": "profile_model" },
+        "params": {
+          "type": "object",
+          "properties": {
+            "manifest_path": { "type": "string", "minLength": 1 },
+            "device": { "enum": ["auto", "cpu", "cuda", "cuda:0"] },
+            "warmup": { "type": "integer", "minimum": 0 },
+            "steps": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["manifest_path"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["jsonrpc", "method", "params"],
+      "additionalProperties": false
+    },
+    "profileMetrics": {
+      "type": "object",
+      "properties": {
+        "forward_ms": { "type": "number", "minimum": 0 },
+        "backward_ms": { "type": "number", "minimum": 0 },
+        "memory_mb": { "type": "number", "minimum": 0 },
+        "grad_norm": { "type": "number", "minimum": 0 },
+        "module_definition_id": { "type": "string", "minLength": 1 }
+      },
+      "required": ["forward_ms", "backward_ms", "memory_mb", "grad_norm"],
+      "additionalProperties": false
+    },
+    "profileResult": {
+      "type": "object",
+      "properties": {
+        "device": { "enum": ["cpu", "cuda:0"] },
+        "torch_version": { "type": "string", "minLength": 1 },
+        "total_forward_ms": { "type": "number", "minimum": 0 },
+        "peak_memory_mb": { "type": "number", "minimum": 0 },
+        "modules": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/profileMetrics" }
+        },
+        "call_occurrences": {
+          "type": "object",
+          "additionalProperties": {
+            "allOf": [
+              { "$ref": "#/$defs/profileMetrics" },
+              {
+                "type": "object",
+                "properties": { "module_definition_id": { "type": "string" } },
+                "required": ["module_definition_id"]
+              }
+            ]
+          }
+        }
+      },
+      "required": ["device", "torch_version", "total_forward_ms", "peak_memory_mb", "modules", "call_occurrences"],
+      "additionalProperties": false
+    },
     "diffGraphs": {
       "type": "object",
       "properties": {
@@ -219,6 +289,9 @@
             },
             {
               "$ref": "https://tensorloom.dev/schemas/graph-diff.schema.json"
+            },
+            {
+              "$ref": "#/$defs/profileResult"
             }
           ]
         }

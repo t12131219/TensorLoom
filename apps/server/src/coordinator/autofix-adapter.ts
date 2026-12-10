@@ -28,10 +28,10 @@ export function autofixPrompt(session: Session, { edgeId, nodeId, message }: Ret
   };
 }
 
-interface AgentPayload {
+export interface AgentPayload {
   manifestPath: string;
   sourceRoot: string;
-  prompt: ReturnType<typeof autofixPrompt>;
+  prompt: unknown;
   attempt: number;
   previousError: string | null;
 }

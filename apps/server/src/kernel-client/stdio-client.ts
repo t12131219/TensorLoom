@@ -17,7 +17,25 @@ export interface KernelClient {
   loadManifest(path: string): Promise<Manifest>;
   analyzeModel(path: string, viewId?: string): Promise<GraphIR>;
   diffGraphs(base: GraphIR, target: GraphIR): Promise<GraphDiff>;
+  profileModel(path: string, options?: { device?: 'auto' | 'cpu' | 'cuda' | 'cuda:0'; warmup?: number; steps?: number }): Promise<ProfileResult>;
   close(): void;
+}
+
+export interface ProfileMetrics {
+  forward_ms: number;
+  backward_ms: number;
+  memory_mb: number;
+  grad_norm: number;
+  module_definition_id?: string;
+}
+
+export interface ProfileResult {
+  device: 'cpu' | 'cuda:0';
+  torch_version: string;
+  total_forward_ms: number;
+  peak_memory_mb: number;
+  modules: Record<string, ProfileMetrics>;
+  call_occurrences: Record<string, ProfileMetrics & { module_definition_id: string }>;
 }
 
 export class KernelRpcError extends Error {
@@ -66,6 +84,14 @@ export class LocalStdioKernelClient implements KernelClient {
     const result = await this.request({ method: 'diff_graphs', params: { base, target } });
     if (!validateDiff(result)) throw new Error('Expected a kernel graph diff result');
     return result;
+  }
+
+  async profileModel(manifestPath: string, options: { device?: 'auto' | 'cpu' | 'cuda' | 'cuda:0'; warmup?: number; steps?: number } = {}) {
+    const result = await this.request({ method: 'profile_model', params: { manifest_path: manifestPath, ...options } });
+    if (typeof result !== 'object' || result === null || !('device' in result) || !('modules' in result)) {
+      throw new Error('Expected a kernel profile result');
+    }
+    return result as ProfileResult;
   }
 
   close() {

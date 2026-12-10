@@ -27,6 +27,11 @@ export function staleEntries(overlay: ViewOverlay, graphIr: GraphIR): StaleOverl
       else if (current !== member.ast_hash) entries.push({ nodeId: member.node_id, expectedAstHash: member.ast_hash, currentAstHash: current, reason: 'ast_hash_changed' });
     }
   }
+  for (const [nodeId, binding] of Object.entries(overlay.widget_bindings ?? {})) {
+    const current = hashes.get(nodeId) ?? null;
+    if (current === null) entries.push({ nodeId, expectedAstHash: binding.ast_hash, currentAstHash: null, reason: 'node_missing' });
+    else if (current !== binding.ast_hash) entries.push({ nodeId, expectedAstHash: binding.ast_hash, currentAstHash: current, reason: 'ast_hash_changed' });
+  }
   return entries;
 }
 

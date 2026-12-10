@@ -11,11 +11,12 @@ from urllib.parse import quote
 import torch
 from torch import nn
 from torch._subclasses.fake_tensor import FakeTensorMode
+from torch.overrides import TorchFunctionMode
 from torch.utils._python_dispatch import TorchDispatchMode
 
-from .ast_parser import call_anchor, class_anchor, parse_module_classes
+from .ast_parser import call_anchor, capture_constructor_arguments, class_anchor, parse_module_classes
 from .canonicalizer import finalize, fingerprint, fold_module_lists, scoped_id
-from .manifest import load_manifest
+from .manifest import build_inputs, load_manifest
 from .metrics import SUPPORTED, CoverageTracker, forward_flops
 from .protocol import digest
 
@@ -28,6 +29,15 @@ def runtime_fingerprint():
 KERNEL_VERSION = fingerprint([
     (path.name, digest(path.read_text(encoding="utf-8"))) for path in sorted(Path(__file__).parent.glob("*.py"))
 ])
+
+PROVENANCE_OPERATIONS = frozenset(
+    function for namespace in (torch, torch.Tensor)
+    for name in ("view", "view_as", "reshape", "reshape_as", "transpose", "permute", "contiguous",
+                 "repeat_interleave", "split", "chunk", "unbind", "flatten", "unsqueeze", "squeeze",
+                 "expand", "expand_as", "swapaxes", "swapdims", "__getitem__")
+    if (function := getattr(namespace, name, None)) is not None
+)
+SDPA = torch.nn.functional.scaled_dot_product_attention
 
 
 def tensor_ports(value, port):
@@ -60,6 +70,18 @@ def load_target(path, qualname, stack):
     return cls
 
 
+def target_file(root, target):
+    filename, qualname = target.split(":", 1)
+    path = (root / filename).resolve()
+    if path.suffix != ".py" or not path.is_relative_to(root):
+        raise ValueError("Expected a Python file relative to the manifest directory")
+    return path, qualname
+
+
+def show_module_call(module, has_path, expose_root):
+    return has_path or expose_root or type(module) in SUPPORTED or not any(module.children())
+
+
 def missing_evidence(filename, target):
     return {
         "source_anchor": {"file": filename, "line": 1, "start_line": 1, "column": 0,
@@ -87,6 +109,7 @@ class Capture:
         self.module_stack = []
         self.functional_counts = defaultdict(int)
         self.user_composites = set()
+        self.inside_sdpa = False
 
     def report(self, phase, error, call):
         self.ir["diagnostics"].append({
@@ -123,7 +146,7 @@ class Capture:
             self.producers[id(tensor)] = (tensor, {"node_id": call_id, "port": port})
         return call
 
-    def record_functional(self, kind, target, args, output):
+    def record_functional(self, kind, target, inputs, output, evidence=None):
         parent = self.module_stack[-1]
         parent_id = parent["id"]
         suffix = {
@@ -131,7 +154,7 @@ class Capture:
             "Concat": "concat",
             "SiLU": "silu",
             "GELU": "gelu",
-            "ScaledDotProductAttention": "scaled_dot_product_attention",
+            "ScaledDotProductAttention": "sdpa",
         }[kind]
         count_key = (parent_id, kind)
         self.functional_counts[count_key] += 1
@@ -147,12 +170,46 @@ class Capture:
             }
             self.definitions[definition_id] = definition
             self.ir["module_definitions"].append(definition)
-        inputs = list(tensor_ports(args, "args"))
+        inputs = list(inputs)
         sources = [(port, self.producers[id(tensor)][1]) for port, tensor in inputs
                    if id(tensor) in self.producers]
         return self.record(self.definitions[definition_id],
-                           {"source_anchor": parent["source_anchor"], "ast_hash": parent["ast_hash"]},
+                           evidence or {"source_anchor": parent["source_anchor"], "ast_hash": parent["ast_hash"]},
                            inputs=inputs, output=output, sources=sources)
+
+    def function_mode(self):
+        capture = self
+
+        class FunctionalCapture(TorchFunctionMode):
+            def __torch_function__(self, func, types, args=(), kwargs=None):
+                kwargs = kwargs or {}
+                if not capture.module_stack:
+                    return func(*args, **kwargs)
+                if func is SDPA:
+                    capture.inside_sdpa = True
+                    try:
+                        output = func(*args, **kwargs)
+                    finally:
+                        capture.inside_sdpa = False
+                    inputs = ((port, args[index] if index < len(args) else kwargs.get(name))
+                              for index, (name, port) in enumerate(zip(
+                                  ("query", "key", "value", "attn_mask"), ("q", "k", "v", "attn_mask"))))
+                    capture.record_functional(
+                        "ScaledDotProductAttention", "torch.functional:ScaledDotProductAttention",
+                        ((port, tensor) for port, tensor in inputs if isinstance(tensor, torch.Tensor)),
+                        output, call_anchor(capture.root, capture.module_stack[-1]),
+                    )
+                    return output
+                output = func(*args, **kwargs)
+                if func in PROVENANCE_OPERATIONS:
+                    source = args[0] if args else kwargs.get("input")
+                    producer = capture.producers.get(id(source))
+                    if producer is not None:
+                        for _, tensor in tensor_ports(output, "output"):
+                            capture.producers.setdefault(id(tensor), (tensor, producer[1]))
+                return output
+
+        return FunctionalCapture()
 
     def dispatch_mode(self):
         capture = self
@@ -160,7 +217,7 @@ class Capture:
         class FunctionalDispatch(TorchDispatchMode):
             def __torch_dispatch__(self, func, types, args=(), kwargs=None):
                 output = func(*args, **(kwargs or {}))
-                if not capture.module_stack:
+                if not capture.module_stack or capture.inside_sdpa:
                     return output
                 parent = capture.module_stack[-1]
                 if parent["id"] not in capture.user_composites:
@@ -181,12 +238,12 @@ class Capture:
                 elif name.startswith(("aten.scaled_dot_product_attention", "aten._scaled_dot_product_")):
                     kind, target = "ScaledDotProductAttention", "torch.functional:ScaledDotProductAttention"
                 if kind is not None:
-                    capture.record_functional(kind, target, args, output)
+                    capture.record_functional(kind, target, tensor_ports(args, "args"), output)
                 return output
 
         return FunctionalDispatch()
 
-    def setup_modules(self, model, cls, static, stack):
+    def setup_modules(self, model, cls, static, init_arguments, stack):
         modules = list(model.named_modules())
         aliases = {id(module): name for name, module in modules}
         ids = {name: scoped_id(self.prefix, name) if name else self.prefix for name, _ in modules}
@@ -212,6 +269,8 @@ class Capture:
             if not name:
                 definition["target"] = self.spec["target"]
                 definition["init_kwargs"] = self.spec.get("init_kwargs", {})
+            elif id(module) in init_arguments:
+                definition["init_kwargs"] = init_arguments[id(module)][1]
             # Shared children can be reached through an earlier or a later registered parent.
             configuration = kind.extra_repr(module) if kind.__module__.startswith("torch.nn.") else ""
             if isinstance(module, nn.MultiheadAttention):
@@ -243,7 +302,7 @@ class Capture:
                 members = [ids[aliases[id(member)]] for member in module]
                 module_lists.append((ids[name], members))
         for name, module in modules:
-            show = bool(name) or self.expose_root or type(module) in SUPPORTED or not any(module.children())
+            show = show_module_call(module, bool(name), self.expose_root)
             self.wrap_forward(module, self.definitions[ids[name]], show, stack)
         return module_lists
 
@@ -290,10 +349,7 @@ class Capture:
 
     def run(self):
         target = self.spec["target"]
-        filename, qualname = target.split(":", 1)
-        path = (self.root / filename).resolve()
-        if path.suffix != ".py" or not path.is_relative_to(self.root):
-            raise ValueError("Capture expects a Python file relative to the manifest directory")
+        path, qualname = target_file(self.root, target)
         evidence = missing_evidence(path.relative_to(self.root).as_posix(), target)
         phase = "source"
         try:
@@ -307,24 +363,21 @@ class Capture:
                 stack.enter_context(torch.device("meta"))
                 stack.enter_context(torch.no_grad())
                 phase = "instantiate"
-                model = cls(**self.spec.get("init_kwargs", {})).eval()
+                with ExitStack() as constructors:
+                    init_arguments = capture_constructor_arguments(cls, static, constructors)
+                    model = cls(**self.spec.get("init_kwargs", {})).eval()
                 # Retain the objects until aggregation so IDs cannot be reused between captures.
                 self.parameters = {id(parameter): (parameter, parameter.numel())
                                    for parameter in model.parameters()}
                 self.parameters_known = True
                 phase = "inspect"
-                module_lists = self.setup_modules(model, cls, static, stack)
-                args = []
+                module_lists = self.setup_modules(model, cls, static, init_arguments, stack)
                 phase = "inputs"
-                for item in self.spec.get("dummy_inputs", []):
-                    dtype = getattr(torch, item["dtype"], None)
-                    if not isinstance(dtype, torch.dtype):
-                        raise ValueError("Unknown torch dtype")
-                    args.append(torch.empty(item["shape"], dtype=dtype))
+                args, kwargs = build_inputs(self.spec, torch.empty)
                 phase = "forward"
                 try:
-                    with self.tracker:
-                        model(*args)
+                    with self.tracker, self.function_mode():
+                        model(*args, **kwargs)
                 finally:
                     fold_module_lists(module_lists, self.definitions, self.by_definition, self.ir["folding_groups"])
         except (Exception, SystemExit) as error:

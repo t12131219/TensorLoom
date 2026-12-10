@@ -19,10 +19,10 @@ import {
 } from '@xyflow/react';
 import type { GraphDiff, GraphIR } from '@tensorloom/protocol';
 import type { GraphShapeResult } from '@tensorloom/shape';
-import type { PresetComponent, StagingOp } from '../api.js';
+import type { PresetComponent, ProfileResult, StagingOp } from '../api.js';
 import { type LayoutEdge, type LayoutNode } from '../layout/elkLayout.js';
 import type { Theme } from '../store.js';
-import { callName, metrics, nodeMetric, tensorShape, type Metric } from './model.js';
+import { callName, formatMetricValue, inlineParamSummary, metrics, nodeMetric, tensorShape, type Metric } from './model.js';
 
 export type Layout = { nodes: LayoutNode[]; edges: LayoutEdge[] };
 type Family = 'attn' | 'conv' | 'linear' | 'norm' | 'embed' | 'act' | 'default';
@@ -32,6 +32,7 @@ type CanvasNode = Node<
   {
     name: string;
     kind: string;
+    paramLine?: string;
     family: Family;
     shape?: string;
     badge?: string;
@@ -120,8 +121,8 @@ function GraphNode({ data, type, selected }: NodeProps<CanvasNode>) {
           data.badge && <span className="node-badge">{data.badge}</span>
         )}
       </div>
-      <div className="node-kind" title={data.kind}>
-        {data.kind}
+      <div className="node-kind" title={data.paramLine ?? data.kind}>
+        {data.paramLine ? <span className="mono">{data.paramLine}</span> : data.kind}
       </div>
       <div className="node-bottom" title={data.shape}>
         {data.shape ?? '—'}
@@ -243,6 +244,7 @@ export function GraphCanvas({
   mode,
   graphDiff,
   shapeResult,
+  profile,
   stagedOps,
   selectedId,
   overlay,
@@ -260,6 +262,7 @@ export function GraphCanvas({
   mode: string;
   graphDiff?: GraphDiff;
   shapeResult?: GraphShapeResult;
+  profile?: ProfileResult;
   stagedOps: StagingOp[];
   selectedId?: string;
   overlay: Metric | '';
@@ -305,11 +308,16 @@ export function GraphCanvas({
   }, [stagedOps]);
 
   const nodes = useMemo<CanvasNode[]>(() => {
-    const values = layout.nodes.map((node) => (overlay ? nodeMetric(node, definitions, overlay) : undefined));
+    const values = layout.nodes.map((node) => (overlay ? nodeMetric(node, definitions, overlay, profile) : undefined));
     const max = values.reduce<number>((highest, value) => Math.max(highest, value ?? 0), 0);
     const groupMembers = new Map(
       graph.folding_groups.flatMap((group) => group.node_ids.map((id) => [id, group] as const)),
     );
+    const rlNames: Record<string, string> = {
+      env: 'Environment (Env)',
+      actor: 'Actor Policy Net',
+      critic: 'Critic Value Net',
+    };
     return layout.nodes.map((node, index) => {
       const call = node.calls[0];
       const definition = definitions.get(call.module_definition_id);
@@ -325,7 +333,9 @@ export function GraphCanvas({
               : system
                 ? 'system'
                 : 'module';
-      const name = node.group ? definition?.kind.split('.').at(-1) ?? 'Repeated modules' : callName(call);
+      const rawName = node.group ? definition?.kind.split('.').at(-1) ?? 'Repeated modules' : callName(call);
+      const name = system && rlNames[rawName] ? rlNames[rawName] : rawName;
+      const paramLine = !node.group && !node.isContainer ? inlineParamSummary(definition?.kind ?? '', definition?.init_kwargs) : undefined;
       const value = values[index];
       const tensor = call.outputs[0] ?? call.inputs[0];
       const group = node.group ?? groupMembers.get(node.id);
@@ -348,6 +358,7 @@ export function GraphCanvas({
         data: {
           name,
           kind: node.group ? 'Repeated block' : definition?.kind ?? 'Unknown module',
+          paramLine,
           family: node.group ? 'default' : moduleFamily(definition?.kind ?? ''),
           shape: tensor && `${tensorShape(tensor)} ${tensor.dtype}`,
           diffKind,
@@ -355,8 +366,7 @@ export function GraphCanvas({
           shapeMessage: shapeInfo?.message,
           staged,
           heat: value === undefined || !max ? undefined : Math.log1p(value) / Math.log1p(max),
-          metric:
-            overlay && value !== undefined ? Intl.NumberFormat('en', { notation: 'compact' }).format(value) : undefined,
+          metric: overlay && value !== undefined ? formatMetricValue(overlay, value) : undefined,
           badge: node.group
             ? node.group.label
             : group
@@ -371,7 +381,7 @@ export function GraphCanvas({
         },
       };
     });
-  }, [definitions, diffNodeMap, graph, layout, overlay, selectedId, shapeResult, stagedNodeIds, toggle, view.kind]);
+  }, [definitions, diffNodeMap, graph, layout, overlay, profile, selectedId, shapeResult, stagedNodeIds, toggle, view.kind]);
 
   const edges = useMemo<CanvasEdge[]>(
     () =>

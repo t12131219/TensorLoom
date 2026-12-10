@@ -134,7 +134,19 @@ export class ApplyCoordinator {
     return { intent: batch.intent, targets: this.targets(session, base, batch), status: batch.status };
   }
 
-  apply(id: string, intentId?: string) { return this.runVerification(id, intentId, true); }
+  async apply(id: string, intentId?: string) {
+    const command = process.env.TENSORLOOM_AGENT_CMD;
+    const batch = this.store.getLatestStagingBatch(id);
+    const complex = batch?.sessionId === id && batch.intent.staging_ops.some((op) =>
+      op.op === 'add_node' || op.op === 'connect' || op.op === 'disconnect');
+    if (command && complex) return this.applyViaAgent(id, intentId, command);
+    try {
+      return await this.runVerification(id, intentId, true);
+    } catch (error) {
+      if (!command || !batch || batch.sessionId !== id) throw error;
+      return this.applyViaAgent(id, intentId, command);
+    }
+  }
   verifyAndDiff(id: string, intentId?: string) { return this.runVerification(id, intentId, false); }
 
   async autofix(id: string, input: unknown) {
@@ -191,6 +203,53 @@ export class ApplyCoordinator {
       const error = previousError ?? 'Auto-Fix verification failed';
       await this.restoreAutofix(session, before, error);
       return { status: 'failed' as const, error, restored: true };
+    });
+  }
+
+  private async applyViaAgent(id: string, intentId: string | undefined, command: string) {
+    return this.locked(this.requireSession(id).sourceRoot, async () => {
+      const session = this.requireSession(id);
+      const base = this.store.getRevision(id, session.revision)!;
+      const batch = intentId === undefined ? this.store.getLatestStagingBatch(id) : this.store.getStagingBatch(intentId);
+      if (!batch || batch.sessionId !== id) throw notFound('Staging batch not found');
+      this.requireApprovedBase(base);
+      const targets = this.targets(session, base, batch);
+      const before = await readSources(session.sourceRoot, session.manifestPath);
+      if (sourceDigest(before) !== base.sourceDigest) throw conflict('STALE_SOURCE_DIGEST', 'Repository sources changed since the base revision');
+      const candidate = this.store.nextRevision(id);
+      this.store.saveRollbackSnapshot(id, candidate, before);
+      let previousError: string | null = null;
+      let previousDigest = base.sourceDigest;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const beforeAttempt = previousDigest;
+        const agentError = await runAutofixAgent(command, {
+          manifestPath: session.manifestPath,
+          sourceRoot: session.sourceRoot,
+          attempt,
+          previousError,
+          prompt: {
+            task: 'Apply the supplied GraphPatchIntent by editing model sources. Preserve source anchors and make the model verifiable with FakeTensor.',
+            sessionId: id,
+            baseRevision: session.revision,
+            intent: batch.intent,
+            targets,
+          },
+        }).then(() => null, errorMessage);
+        try {
+          const files = await readSources(session.sourceRoot, session.manifestPath);
+          previousDigest = sourceDigest(files);
+          if (agentError) throw new Error(agentError);
+          if (previousDigest === beforeAttempt) throw new CoordinatorError(422, 'NO_SOURCE_CHANGES', 'Agent produced no source edits');
+          const graphIr = await this.kernel.analyzeModel(session.manifestPath);
+          this.assertVerified(graphIr);
+          return await this.saveCandidate(session, base, before, files, graphIr, batch);
+        } catch (error) {
+          previousError = errorMessage(error);
+        }
+      }
+      await this.restoreAutofix(session, before, previousError ?? 'Agent verification failed');
+      this.store.updateBatch(batch.intentId, 'failed', previousError);
+      throw new CoordinatorError(422, 'AGENT_APPLY_FAILED', previousError ?? 'Agent verification failed');
     });
   }
 

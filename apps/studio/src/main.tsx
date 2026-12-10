@@ -366,6 +366,17 @@ function Studio() {
           </select>
         </label>
         <div className="toolbar-field">
+          <span>GPU Profiler</span>
+          <button
+            type="button"
+            className="btn-compose-new"
+            disabled={!snapshot || state.profiling}
+            onClick={() => void state.runProfiler()}
+          >
+            {state.profiling ? 'Profiling…' : '⚡ Profile GPU'}
+          </button>
+        </div>
+        <div className="toolbar-field">
           <span>Compose</span>
           <button type="button" className="btn-compose-new" onClick={() => setShowCompose(true)}>
             + New Model
@@ -467,6 +478,7 @@ function Studio() {
                 mode={mode}
                 graphDiff={mode === 'preview' ? candidate?.graphDiff : undefined}
                 shapeResult={shapeResult}
+                profile={state.profile}
                 stagedOps={stagedOps}
                 selectedId={selected?.id}
                 overlay={state.overlay}
@@ -555,10 +567,13 @@ function Studio() {
             node={selected}
             mode={mode}
             stagedOps={stagedOps}
+            profile={state.profile}
+            widgetBindings={state.widgetBindings}
             expand={state.toggleGroup}
             onStageOp={state.stageOp}
             onEnterEdit={() => state.setMode('edit')}
             onDrillInto={state.drillInto}
+            onSaveWidgetBinding={(nodeId, astHash, widgetId, schema) => void state.saveWidgetBinding(nodeId, astHash, widgetId, schema)}
             onAskAgent={handleAskAgent}
           />
         )}

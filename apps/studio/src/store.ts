@@ -6,6 +6,7 @@ import {
   type CandidateRevision,
   type ComponentCatalog,
   type OverlayResponse,
+  type ProfileResult,
   type Snapshot,
   type StagingBatch,
   type StagingOp,
@@ -47,6 +48,9 @@ type StudioState = {
   overlay: Metric | '';
   stagedOps: StagingOp[];
   staleOverlayEntries: StaleOverlayEntry[];
+  widgetBindings: Record<string, { widget_id: string; ast_hash: string; schema?: unknown }>;
+  profile?: ProfileResult;
+  profiling: boolean;
   applying: boolean;
   loading: boolean;
   error?: string;
@@ -56,6 +60,8 @@ type StudioState = {
   load: (manifestPath: string) => Promise<void>;
   loadSessionById: (sessionId: string) => Promise<void>;
   saveViewOverlay: () => Promise<void>;
+  saveWidgetBinding: (nodeId: string, astHash: string, widgetId: string, schema?: unknown) => Promise<void>;
+  runProfiler: () => Promise<void>;
   selectView: (viewId: string) => void;
   drillInto: (nodeId: string) => void;
   drillUpTo: (index: number) => void;
@@ -84,6 +90,8 @@ export const useStudio = create<StudioState>((set, get) => ({
   overlay: '',
   stagedOps: [],
   staleOverlayEntries: [],
+  widgetBindings: {},
+  profiling: false,
   applying: false,
   loading: false,
 
@@ -135,6 +143,8 @@ export const useStudio = create<StudioState>((set, get) => ({
         expandedGroups: new Set(),
         stagedOps: draftOps,
         staleOverlayEntries: overlayData.staleEntries ?? [],
+        widgetBindings: overlayData.overlay?.widget_bindings ?? {},
+        profile: undefined,
         loading: false,
       });
 
@@ -185,6 +195,8 @@ export const useStudio = create<StudioState>((set, get) => ({
         expandedGroups: new Set(),
         stagedOps: draftOps,
         staleOverlayEntries: overlayData.staleEntries ?? [],
+        widgetBindings: overlayData.overlay?.widget_bindings ?? {},
+        profile: undefined,
         loading: false,
       });
       disconnectWs?.();
@@ -230,12 +242,56 @@ export const useStudio = create<StudioState>((set, get) => ({
       const res = await api<OverlayResponse>(`/sessions/${encodeURIComponent(snapshot.sessionId)}/overlay`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(overlay),
+        body: JSON.stringify({ ...overlay, widget_bindings: get().widgetBindings }),
       });
       set({ staleOverlayEntries: res.staleEntries ?? [] });
       get().notify('Saved model_graph.view.json sidecar');
     } catch (error) {
       set({ error: (error as Error).message });
+    }
+  },
+
+  async saveWidgetBinding(nodeId, astHash, widgetId, schema) {
+    const { snapshot, widgetBindings } = get();
+    if (!snapshot) return;
+    const nextBindings = {
+      ...widgetBindings,
+      [nodeId]: { widget_id: widgetId, ast_hash: astHash, ...(schema ? { schema } : {}) },
+    };
+    try {
+      const current = await api<OverlayResponse>(`/sessions/${encodeURIComponent(snapshot.sessionId)}/overlay`).catch(() => ({ overlay: null, staleEntries: [] }));
+      const payload = {
+        schema_version: 1,
+        positions: current.overlay?.positions ?? {},
+        semantic_groups: current.overlay?.semantic_groups ?? [],
+        widget_bindings: nextBindings,
+      };
+      const res = await api<OverlayResponse>(`/sessions/${encodeURIComponent(snapshot.sessionId)}/overlay`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      set({ widgetBindings: nextBindings, staleOverlayEntries: res.staleEntries ?? [] });
+      get().notify('Saved custom widget binding to model_graph.view.json');
+    } catch (error) {
+      set({ error: (error as Error).message });
+    }
+  },
+
+  async runProfiler() {
+    const { snapshot } = get();
+    if (!snapshot) return;
+    set({ profiling: true, error: undefined });
+    try {
+      const res = await api<{ profile: ProfileResult }>(`/sessions/${encodeURIComponent(snapshot.sessionId)}/profile`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device: 'auto', warmup: 1, steps: 2 }),
+      });
+      set({ profiling: false, profile: res.profile, overlay: 'forward_ms' });
+      get().notify(`Profiled on ${res.profile.device} · ${res.profile.total_forward_ms.toFixed(2)} ms · peak ${res.profile.peak_memory_mb.toFixed(1)} MB`);
+    } catch (error) {
+      set({ profiling: false, error: (error as Error).message });
     }
   },
 

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { GraphIR } from '@tensorloom/protocol';
 import { DeclarativeWidget, getWidget, listWidgets, matchWidgetForKind, type DeclarativeWidgetSchema } from '@tensorloom/widgets';
-import { api, type SourceExcerpt, type StagingOp } from '../api.js';
+import { api, type ProfileResult, type SourceExcerpt, type StagingOp } from '../api.js';
 import type { LayoutNode } from '../layout/elkLayout.js';
-import { callName, metrics, nodeMetric, tensorShape, type Metric } from './model.js';
+import { callName, formatMetricValue, metrics, nodeMetric, tensorShape, type Metric } from './model.js';
 import type { StudioMode } from '../store.js';
 
-const metricCoverageKey: Record<Metric, keyof GraphIR['metrics_coverage']> = {
+const metricCoverageKey: Partial<Record<Metric, keyof GraphIR['metrics_coverage']>> = {
   parameter_count: 'parameter_count',
   forward_flops: 'forward_flops',
   activation_bytes: 'activation_bytes',
@@ -186,10 +186,13 @@ export function Inspector({
   node,
   mode,
   stagedOps,
+  profile,
+  widgetBindings,
   expand,
   onStageOp,
   onEnterEdit,
   onDrillInto,
+  onSaveWidgetBinding,
   onAskAgent,
 }: {
   graph?: GraphIR;
@@ -197,10 +200,13 @@ export function Inspector({
   node?: LayoutNode;
   mode: StudioMode;
   stagedOps: StagingOp[];
+  profile?: ProfileResult;
+  widgetBindings?: Record<string, { widget_id: string; ast_hash: string; schema?: unknown }>;
   expand: (groupId: string, memberId: string) => void;
   onStageOp: (op: StagingOp) => void;
   onEnterEdit: () => void;
   onDrillInto?: (nodeId: string) => void;
+  onSaveWidgetBinding?: (nodeId: string, astHash: string, widgetId: string, schema?: unknown) => void;
   onAskAgent: () => void;
 }) {
   const definitions = new Map(graph?.module_definitions.map((definition) => [definition.id, definition]) ?? []);
@@ -224,8 +230,11 @@ export function Inspector({
   const ActiveWidgetComponent = activeWidget?.component;
   const noopStage = () => {};
 
+  const savedBinding = call ? widgetBindings?.[call.id] : undefined;
+  const savedDeclarativeSchema = savedBinding?.schema as DeclarativeWidgetSchema | undefined;
   const autoDeclarativeSchema: DeclarativeWidgetSchema | undefined =
-    !autoWidget && definition && Object.keys(definition.init_kwargs ?? {}).length > 0
+    savedDeclarativeSchema ??
+    (!autoWidget && definition && Object.keys(definition.init_kwargs ?? {}).length > 0
       ? {
           title: `${definition.kind} (Declarative)`,
           description: `Auto-generated from ${definition.kind}.__init__`,
@@ -235,7 +244,7 @@ export function Inspector({
             type: typeof val === 'boolean' ? 'boolean' : typeof val === 'number' ? 'number' : 'string',
           })),
         }
-      : undefined;
+      : undefined);
 
   return (
     <aside className="inspector" aria-label="Node inspector">
@@ -293,11 +302,22 @@ export function Inspector({
                   {autoDeclarativeSchema.title}
                   {!isEdit && <em className="vw-ro-badge">Read-only</em>}
                 </span>
-                {!isEdit && (
-                  <button type="button" className="vw-tiny-btn vw-edit-cta" onClick={onEnterEdit}>
-                    ✎ Edit
-                  </button>
-                )}
+                <span className="vw-header-actions">
+                  {onSaveWidgetBinding && (
+                    <button
+                      type="button"
+                      className="vw-tiny-btn"
+                      onClick={() => onSaveWidgetBinding(call.id, call.ast_hash, 'declarative_custom', autoDeclarativeSchema)}
+                    >
+                      Save to Git
+                    </button>
+                  )}
+                  {!isEdit && (
+                    <button type="button" className="vw-tiny-btn vw-edit-cta" onClick={onEnterEdit}>
+                      ✎ Edit
+                    </button>
+                  )}
+                </span>
               </h3>
               <DeclarativeWidget
                 nodeId={call.id}
@@ -446,13 +466,15 @@ export function Inspector({
             </h3>
             <dl className="metric-list">
               {(Object.entries(metrics) as [Metric, string][]).map(([key, label]) => {
-                const value = nodeMetric(node, definitions, key);
+                const value = nodeMetric(node, definitions, key, profile);
+                const covKey = metricCoverageKey[key];
+                const badge = covKey ? graph.metrics_coverage[covKey] : profile ? profile.device : 'run profiler';
                 return (
                   <div key={key}>
                     <dt>{label}</dt>
                     <dd className="mono">
-                      {value === undefined ? '—' : formatCount(value)}
-                      <span>{graph.metrics_coverage[metricCoverageKey[key]]}</span>
+                      {value === undefined ? '—' : covKey ? formatCount(value) : formatMetricValue(key, value)}
+                      <span>{badge}</span>
                     </dd>
                   </div>
                 );

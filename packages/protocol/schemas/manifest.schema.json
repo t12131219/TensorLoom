@@ -164,6 +164,10 @@
           "items": {
             "type": "object",
             "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
               "shape": {
                 "type": "array",
                 "items": {

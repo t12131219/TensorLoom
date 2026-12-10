@@ -22,10 +22,17 @@ def analyze(params):
     return analyze_model(params["manifest_path"], params.get("view_id"))
 
 
+def profile(params):
+    from .profiler import profile_model
+
+    return profile_model(**params)
+
+
 METHODS = {
     "ping": lambda params: {"status": "ok"},
     "load_manifest": lambda params: load_manifest(params["manifest_path"]),
     "analyze_model": analyze,
+    "profile_model": profile,
     "diff_graphs": lambda params: diff_graphs(params["base"], params["target"]),
 }
 

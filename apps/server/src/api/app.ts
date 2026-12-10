@@ -32,6 +32,7 @@ export function createApp({ workspaceRoot = defaultWorkspaceRoot,
   const app = Fastify();
   const kernel = new LocalStdioKernelClient(workspaceRoot);
   const coordinator = new ApplyCoordinator(store, kernel);
+  const profiles = new Map<string, unknown>();
   const telemetry = createSystemTelemetry();
   app.addHook('onClose', async () => {
     kernel.close();
@@ -96,6 +97,15 @@ export function createApp({ workspaceRoot = defaultWorkspaceRoot,
     const session = coordinator.requireSession(params.id);
     return loadViewOverlay(session.manifestPath, session.graphIr);
   });
+  app.post<SessionRoute & { Body?: { device?: string; warmup?: number; steps?: number } }>(
+    '/api/sessions/:id/profile', async ({ params, body }) => {
+      const session = coordinator.requireSession(params.id);
+      const result = await kernel.profileModel(session.manifestPath, body as Parameters<typeof kernel.profileModel>[1] ?? {});
+      const { call_occurrences: _callOccurrences, ...profile } = result;
+      profiles.set(params.id, profile);
+      return { sessionId: params.id, revision: session.revision, profile };
+    },
+  );
   app.put<SessionRoute & { Body: unknown }>('/api/sessions/:id/overlay', async ({ params, body }, reply) => {
     const session = coordinator.requireSession(params.id);
     const validate = validator('view-overlay');

@@ -67,6 +67,20 @@
         ],
         "additionalProperties": false
       }
+    },
+    "widget_bindings": {
+      "type": "object",
+      "propertyNames": { "type": "string", "minLength": 1 },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "widget_id": { "type": "string", "minLength": 1 },
+          "ast_hash": { "type": "string", "pattern": "^[a-f0-9]{64}(?![\\s\\S])" },
+          "schema": { "type": "object", "additionalProperties": {} }
+        },
+        "required": ["widget_id", "ast_hash"],
+        "additionalProperties": false
+      }
     }
   },
   "required": [

@@ -2,12 +2,15 @@
 
 import ast
 import inspect
-from functools import lru_cache
+import json
+from functools import lru_cache, wraps
 from pathlib import Path
+from unittest.mock import patch
 
 import torch
+from torch import nn
 
-from .protocol import digest
+from .protocol import canonical_json, digest
 
 
 @lru_cache(maxsize=64)
@@ -91,6 +94,53 @@ def parse_module_classes(path, root):
 
     visit(file_ast(path).body, "")
     return classes
+
+
+def capture_constructor_arguments(target, class_names, stack):
+    """Bind actual arguments for constructors defined in the target source file."""
+    arguments = {}
+
+    def wrap(constructor, signature):
+        receiver = next(iter(signature.parameters))
+
+        @wraps(constructor)
+        def initialize(instance, *args, **kwargs):
+            constructor(instance, *args, **kwargs)
+            bound = signature.bind(instance, *args, **kwargs)
+            bound.apply_defaults()
+            values = {}
+            for name, value in bound.arguments.items():
+                kind = signature.parameters[name].kind
+                if name == receiver or kind is inspect.Parameter.VAR_POSITIONAL:
+                    continue
+                for key, item in (value.items() if kind is inspect.Parameter.VAR_KEYWORD else [(name, value)]):
+                    try:
+                        values[key] = json.loads(canonical_json(item))
+                    except (TypeError, ValueError, RecursionError):
+                        continue
+            arguments[id(instance)] = (instance, values)
+
+        return initialize
+
+    module = inspect.getmodule(target)
+    seen = set()
+    for name in class_names:
+        cls = module
+        for component in name.split("."):
+            cls = vars(cls).get(component) if hasattr(cls, "__dict__") else None
+        if not isinstance(cls, type) or not issubclass(cls, nn.Module) or cls.__module__ != target.__module__:
+            continue
+        constructor = vars(cls).get("__init__")
+        if constructor is None or cls in seen:
+            continue
+        try:
+            signature = inspect.signature(constructor)
+        except (TypeError, ValueError):
+            continue
+        if signature.parameters:
+            stack.enter_context(patch.object(cls, "__init__", wrap(constructor, signature)))
+            seen.add(cls)
+    return arguments
 
 
 def class_anchor(cls, root):
